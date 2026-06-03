@@ -1,0 +1,121 @@
+<template>
+	<scroll-view style="flex: 1;">
+		<view :style="{ height: statusBarHeight + 'px' }"></view>
+		<view class="header">
+			<view class="title-bar">
+				<text style="font-size: 48rpx;font-weight: bold;font-family: DIN;">我的粉丝</text>
+			</view>
+		</view>
+		<view v-if="users.length > 0">
+			<view style="flex-direction: row;padding: 0 0 26rpx 25rpx; box-sizing: border-box;" v-for="user in users" :key="user.userId">
+				<image src="/static/1.jpeg" style="width: 70rpx;height: 70rpx;border-radius: 70rpx;"></image>
+				<view style="margin-left: 22rpx;flex: 1;border-bottom: 0.5rpx solid #D8D8D8;">
+					<view style="flex-direction: row;justify-content: space-between;align-items: center;padding-right: 26rpx;">
+						<view>
+							<text style="font-size: 26rpx;font-weight: bold;">{{ user.nickname }}</text>
+							<text style="font-size: 26rpx;color: #9B9B9B;">{{ user.username }}</text>
+						</view>
+						<view
+							class="follow-btn"
+							:class="{ followed: user.isFollowing }"
+							@click="toggleFollow(user)">
+							<text class="follow-text" :class="{ followed: user.isFollowing }">
+								{{ user.isFollowing ? '已关注' : '关注' }}
+							</text>
+						</view>
+					</view>
+					<view style="width: 570rpx;padding: 16rpx 0;">
+						<text>{{ user.followersCount }}位粉丝</text>
+					</view>
+				</view>
+			</view>
+		</view>
+		<view v-else style="flex-direction: row;justify-content: center; padding-top: 200rpx;">
+			<text style="font-size: 28rpx;color: #9B9B9B;">暂无粉丝</text>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="uts">
+	import { ref, onMounted } from 'vue'
+	import { userApi, type UserInfo } from '@/api/user.uts'
+
+	const statusBarHeight = ref(0)
+	const users = ref<UserInfo[]>([])
+	const currentPage = ref(0)
+	const pageSize = ref(20)
+
+	const loadFollowers = async () => {
+		try {
+			const result = await userApi.getFollowers(currentPage.value, pageSize.value)
+			if (result.data && Array.isArray(result.data)) {
+				users.value = result.data.map(user => ({ ...user, isFollowing: false }))
+			}
+		} catch (error) {
+			console.error('加载粉丝列表失败:', error)
+		}
+	}
+
+	const toggleFollow = async (user: UserInfo) => {
+		try {
+			if (user.isFollowing) {
+				await userApi.unfollow(user.userId)
+				user.isFollowing = false
+			} else {
+				await userApi.follow(user.userId)
+				user.isFollowing = true
+			}
+		} catch (error) {
+			console.error('关注失败:', error)
+		}
+	}
+
+	onMounted(() => {
+		const systemInfo = uni.getWindowInfo()
+		statusBarHeight.value = systemInfo.statusBarHeight
+		loadFollowers()
+	})
+</script>
+
+<style>
+	.header {
+		position: fixed;
+		left: 0;
+		top: 0;
+		width: 750rpx;
+		z-index: 100;
+		background-color: #fff;
+	}
+
+	.title-bar {
+		height: 55px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0 26rpx;
+	}
+
+	.follow-btn {
+		width: 120rpx;
+		height: 62rpx;
+		border-radius: 24rpx;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+		background-color: #000;
+	}
+
+	.follow-btn.followed {
+		background-color: #f0f0f0;
+	}
+
+	.follow-text {
+		font-size: 26rpx;
+		font-weight: bold;
+		color: #fff;
+	}
+
+	.follow-text.followed {
+		color: #333;
+	}
+</style>

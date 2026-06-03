@@ -1,0 +1,374 @@
+<template>
+	<view style="flex: 1;">
+		<fps />
+		<scroll-view style="flex: 1;" :show-scrollbar="false" @scroll="scrollFn" @scrolltolower="loadMore">
+			<view :style="{ height: statusBarHeight + 'px' }"></view>
+			<view v-if="posts.length > 0">
+				<view v-for="(post, index) in posts" :key="post.id" class="post-item"
+					@click="navTo('/pages/postDetails/postDetails', post)">
+					<view style="flex-direction: row; align-items: flex-start; padding: 30rpx 24rpx 0;">
+						<image src="/static/1.jpeg"
+							style="width: 70rpx;height: 70rpx;border-radius: 70rpx; flex-shrink: 0;"></image>
+						<view style="flex: 1; margin-left: 22rpx;">
+							<view style="flex-direction: row; align-items: center;">
+								<text
+									style="font-size: 26rpx;font-weight: bold;">{{ post.author?.nickname || '未知用户' }}</text>
+								<text
+									style="font-size: 24rpx;font-family: PFTX;color: #838383; margin-left: 16rpx;">{{ formatTime(post.createdAt) }}</text>
+							</view>
+							<view style="margin-top: 8rpx;">
+								<text style="line-height: 1.59; font-size: 25rpx; color: #000;"
+									selectable>{{ post.content }}</text>
+							</view>
+						</view>
+					</view>
+
+					<scroll-view v-if="getMediaUrls(post).length > 0" class="image-scroll-view" direction="horizontal"
+						:show-scrollbar="false">
+						<view class="image-scroll-inner">
+							<view v-for="(media, idx) in getMediaUrls(post)" :key="idx">
+								<video v-if="media.type === 'video'" :id="'v' + post.id + '-' + idx" :src="media.url"
+									muted :loop="true" :controls="false" :show-progress="false"
+									:show-fullscreen-btn="false" :show-play-btn="false" :show-center-play-btn="false"
+									:show-loading="false" :enable-progress-gesture="false" object-fit="cover"
+									class="post-video" :style="getVideoStyle(media, getMediaUrls(post).length === 1)"
+									@click.stop />
+								<image v-else :src="media.url" mode="aspectFill" class="post-image"
+									@click.stop="previewImage(getImageUrls(post), getImageIndex(post, idx))" />
+							</view>
+						</view>
+					</scroll-view>
+
+					<view style="flex-direction: row; align-items: center; padding: 20rpx 0 24rpx 116rpx;">
+						<view style="flex-direction: row;align-items: center;">
+							<!-- <x-icon name="heart-3-line" font-size="21" color="#696969"></x-icon> -->
+							<text
+								style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ post.likesCount || 0 }}</text>
+						</view>
+						<view style="flex-direction: row;align-items: center;">
+							<!-- <x-icon name="chat-1-line" font-size="21" color="#696969"></x-icon> -->
+							<text
+								style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ post.commentsCount || 0 }}</text>
+						</view>
+						<view style="flex-direction: row;align-items: center;">
+							<!-- <x-icon name="creative-commons-sa-line" font-size="21" color="#696969"></x-icon> -->
+							<text style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;"></text>
+						</view>
+						<view style="flex-direction: row;align-items: center;">
+							<!-- <x-icon name="flight-takeoff-line" font-size="21" color="#696969"></x-icon> -->
+							<text
+								style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ post.sharesCount || 0 }}</text>
+						</view>
+					</view>
+				</view>
+				<view class="post-divider"></view>
+			</view>
+
+			<view v-else style="flex: 1; align-items: center; justify-content: center; padding-top: 200rpx;">
+				<text style="font-size: 28rpx;color: #9B9B9B;">暂无帖子</text>
+			</view>
+
+			<view v-if="posts.length > 0" style="padding: 30rpx 0;flex-direction: row;justify-content: center;">
+				<view v-if="isLoading" style="flex-direction: row; align-items: center; justify-content: center;">
+					<view
+						style="width: 32rpx; height: 32rpx; border: 3rpx solid #1DA1F2; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite;">
+					</view>
+					<text style="font-size: 24rpx; color: #999; margin-left: 16rpx;">加载中...</text>
+				</view>
+				<view v-else-if="!hasMore" style="padding: 20rpx 0;flex-direction: row;justify-content: center;">
+					<text style="font-size: 24rpx; color: #999;">已加载全部</text>
+				</view>
+			</view>
+		</scroll-view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { ref, onMounted, nextTick } from 'vue'
+	import { postApi } from '@/api/post.uts'
+
+	type Author = {
+		userId : string
+		username : string
+		nickname : string
+		role : string
+		isVerified : boolean
+		followersCount : number
+		followingCount : number
+		postsCount : number
+	}
+
+	type Post = {
+		id : number
+		content : string
+		createdAt : string
+		updatedAt : string
+		likesCount : number
+		commentsCount : number
+		sharesCount : number
+		author ?: Author
+		imageUrls ?: string[] | string
+		videoUrl ?: string
+		videoWidth ?: number
+		videoHeight ?: number
+	}
+
+	const statusBarHeight = ref(0)
+	const screenWidth = ref(0)
+	const posts = ref<Post[]>([])
+	const currentPage = ref(0)
+	const pageSize = 10
+	const hasMore = ref(true)
+	const isLoading = ref(false)
+	let nowPlay = -1
+	let timer : number | null = null
+
+	const loadPosts = async (page : number = 0, append : boolean = false) => {
+		if (isLoading.value) return
+		if (!append) {
+			isLoading.value = true
+		}
+
+		try {
+			const result = await postApi.getPosts(page, pageSize)
+			console.log("帖子:", result)
+			if (result.data && Array.isArray(result.data)) {
+				if (append) {
+					posts.value = [...posts.value, ...result.data]
+				} else {
+					posts.value = result.data
+				}
+				hasMore.value = result.data.length >= pageSize
+			} else {
+				hasMore.value = false
+			}
+		} catch (error) {
+			console.error('加载帖子失败:', error)
+		} finally {
+			isLoading.value = false
+		}
+	}
+
+	const loadMore = async () => {
+		if (isLoading.value || !hasMore.value) return
+		currentPage.value++
+		await loadPosts(currentPage.value, true)
+	}
+
+	const formatTime = (dateStr : string) : string => {
+		if (!dateStr) return '刚刚'
+		try {
+			const date = new Date(dateStr)
+			const now = new Date()
+			const diff = now.getTime() - date.getTime()
+			const minutes = Math.floor(diff / 60000)
+			const hours = Math.floor(diff / 3600000)
+			const days = Math.floor(diff / 86400000)
+
+			if (minutes < 1) return '刚刚'
+			if (minutes < 60) return `${minutes}分钟前`
+			if (hours < 24) return `${hours}小时前`
+			if (days < 30) return `${days}天前`
+			return `${date.getMonth() + 1}月${date.getDate()}日`
+		} catch {
+			return '刚刚'
+		}
+	}
+
+	const navTo = (url : string, post ?: Post) => {
+		if (post) {
+			try {
+				uni.setStorageSync('tempPostData', JSON.stringify(post))
+			} catch (e) {
+				console.log('store post data failed')
+			}
+		}
+		uni.navigateTo({
+			url: `${url}?id=${post?.id}`
+		})
+	}
+
+	const previewImage = (urls : string[], currentIndex : number) => {
+		uni.previewImage({
+			urls: urls,
+			current: urls[currentIndex]
+		})
+	}
+
+	const getImageUrls = (post : Post) : string[] => {
+		let urls : string[] = []
+		if (post.imageUrls && Array.isArray(post.imageUrls)) {
+			urls = post.imageUrls
+		} else if (post.imageUrls && typeof post.imageUrls === 'string') {
+			urls = [post.imageUrls]
+		} else if ((post as any).images && Array.isArray((post as any).images)) {
+			urls = (post as any).images
+		} else if ((post as any).image && typeof (post as any).image === 'string') {
+			urls = [(post as any).image]
+		}
+		return urls.map(url => url.trim().replace(/`/g, ''))
+	}
+
+	type MediaItem = {
+		type : 'video' | 'image'
+		url : string
+		width ?: number
+		height ?: number
+	}
+
+	const getMediaUrls = (post : Post) : MediaItem[] => {
+		const media : MediaItem[] = []
+		if (post.videoUrl && post.videoUrl.length > 0) {
+			media.push({
+				type: 'video',
+				url: post.videoUrl,
+				width: post.videoWidth,
+				height: post.videoHeight
+			})
+		}
+		const images = getImageUrls(post)
+		images.forEach(imgUrl => {
+			media.push({ type: 'image', url: imgUrl })
+		})
+		return media
+	}
+
+	const getVideoStyle = (media : MediaItem, isSingleVideo : boolean) : Record<string, string> => {
+		if (isSingleVideo && media.width && media.height && media.width > 0 && media.height > 0) {
+			const containerPaddingLeft = 116
+			const containerPaddingRight = 24 + 30
+			const maxWidth = Math.max(300, screenWidth.value - containerPaddingLeft - containerPaddingRight)
+			let width = media.width
+			let height = media.height
+
+			if (width > maxWidth) {
+				height = Math.round(height * (maxWidth / width))
+				width = maxWidth
+			}
+
+			return {
+				width: width + 'rpx',
+				height: height + 'rpx'
+			}
+		}
+		return {}
+	}
+
+	const getImageIndex = (post : Post, mediaIndex : number) : number => {
+		let imageIndex = 0
+		for (let i = 0; i < mediaIndex; i++) {
+			if (getMediaUrls(post)[i]?.type === 'image') {
+				imageIndex++
+			}
+		}
+		return imageIndex
+	}
+
+	const getVideoIds = () : string[] => {
+		const ids : string[] = []
+		posts.value.forEach(post => {
+			const media = getMediaUrls(post)
+			media.forEach((m, idx) => {
+				if (m.type === 'video') {
+					ids.push('v' + post.id + '-' + idx)
+				}
+			})
+		})
+		return ids
+	}
+
+	const scrollFn = () => {
+		if (timer) clearTimeout(timer)
+		timer = setTimeout(() => {
+			checkPlay()
+		}, 150)
+	}
+
+	const checkPlay = () => {
+		const videoIds = getVideoIds()
+		videoIds.forEach((vid, i) => {
+			uni.createSelectorQuery().select('#' + vid).boundingClientRect((res : any) => {
+				if (!res) return
+
+				if (res.top < 500 && res.bottom > 500) {
+					if (nowPlay !== i) {
+						videoIds.forEach((id, j) => {
+							uni.createVideoContext(id).pause()
+						})
+						uni.createVideoContext(vid).play()
+						nowPlay = i
+						console.log('播放视频', i)
+					}
+				}
+			}).exec()
+		})
+	}
+
+	onMounted(() => {
+		try {
+			const systemInfo = uni.getWindowInfo()
+			statusBarHeight.value = systemInfo.statusBarHeight
+			screenWidth.value = systemInfo.windowWidth * 2
+			loadPosts()
+		} catch (error) {
+			console.error('初始化失败:', error)
+		}
+	})
+
+	nextTick(() => {
+		setTimeout(checkPlay, 300)
+	})
+</script>
+
+<style>
+	.post-item {
+		width: 100%;
+		box-sizing: border-box;
+	}
+
+	.post-divider {
+		width: 100%;
+		height: 1px;
+		background-color: #D8D8D8;
+		transform: scaleY(0.5);
+	}
+
+	.image-scroll-view {
+		width: 100%;
+		display: flex;
+		flex-direction: row;
+		padding: 18rpx 0 0 116rpx;
+	}
+
+	.image-scroll-inner {
+		display: flex;
+		flex-direction: row;
+		padding-right: 25rpx;
+	}
+
+	.post-image {
+		width: 330rpx;
+		height: 470rpx;
+		border-radius: 36rpx;
+		flex-shrink: 0;
+		margin-right: 10rpx;
+	}
+
+	.post-video {
+		width: 330rpx;
+		height: 470rpx;
+		border-radius: 36rpx;
+		flex-shrink: 0;
+		margin-right: 10rpx;
+	}
+
+	@keyframes spin {
+		0% {
+			transform: rotate(0deg);
+		}
+
+		100% {
+			transform: rotate(360deg);
+		}
+	}
+</style>

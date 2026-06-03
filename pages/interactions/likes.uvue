@@ -1,0 +1,172 @@
+<template>
+	<scroll-view style="flex: 1;">
+		<view :style="{ height: statusBarHeight + 'px' }"></view>
+		<view class="header">
+			<view class="title-bar">
+				<text style="font-size: 48rpx;font-weight: bold;font-family: DIN;">我的点赞</text>
+			</view>
+		</view>
+		<view v-if="posts.length > 0">
+			<view
+				v-for="post in posts"
+				:key="post.id"
+				style="border-bottom: 0.5rpx solid #D8D8D8;box-sizing: border-box;"
+				@click="navTo('/pages/postDetails/postDetails', post)">
+				<view style="flex-direction: row; align-items: flex-start; padding: 20rpx 24rpx;">
+					<image src="/static/1.jpeg"  style="width: 70rpx;height: 70rpx;border-radius: 70rpx; flex-shrink: 0;"></image>
+					<view style="flex: 1; margin-left: 22rpx;">
+						<view style="flex-direction: row; align-items: center;">
+							<text style="font-size: 26rpx;font-weight: bold;">用户昵称</text>
+							<text style="font-size: 24rpx;font-family: PFTX;color: #838383; margin-left: 16rpx;">{{ formatTime(post.createdAt) }}</text>
+						</view>
+						<view style="margin-top: 8rpx;">
+							<text>{{ post.content }}</text>
+						</view>
+					</view>
+				</view>
+				<scroll-view v-if="getImageUrls(post).length > 0" class="image-scroll-view" direction="horizontal" show-scrollbar="false">
+					<view class="image-scroll-inner">
+						<image 
+							v-for="(imgUrl, idx) in getImageUrls(post)" 
+							:key="idx"
+							:src="imgUrl" 
+							mode="widthFix"
+							class="post-image"
+							@click.stop="previewImage(getImageUrls(post), idx)" />
+					</view>
+				</scroll-view>
+				<view style="flex-direction: row; align-items: center; padding: 20rpx 0 24rpx 116rpx;">
+					<view style="flex-direction: row;align-items: center;">
+						<x-icon name="heart-3-line" font-size="21" color="#696969"></x-icon>
+						<text style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ post.likesCount }}</text>
+					</view>
+					<view style="flex-direction: row;align-items: center;">
+						<x-icon name="chat-1-line" font-size="21" color="#696969"></x-icon>
+						<text style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ post.commentsCount }}</text>
+					</view>
+					<view style="flex-direction: row;align-items: center;">
+						<x-icon name="creative-commons-sa-line" font-size="21" color="#696969"></x-icon>
+						<text style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;"></text>
+					</view>
+					<view style="flex-direction: row;align-items: center;">
+						<x-icon name="flight-takeoff-line" font-size="21" color="#696969"></x-icon>
+						<text style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ post.sharesCount }}</text>
+					</view>
+				</view>
+			</view>
+		</view>
+		<view v-else style="flex-direction: row;justify-content: center; padding-top: 200rpx;">
+			<text style="font-size: 28rpx;color: #9B9B9B;">暂无点赞内容</text>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="uts">
+	import { ref, onMounted } from 'vue'
+	import { interactionApi, type PostSummary } from '@/api/interaction.uts'
+
+	const statusBarHeight = ref(0)
+	const posts = ref<PostSummary[]>([])
+	const currentPage = ref(0)
+	const pageSize = ref(20)
+
+	const loadLikedPosts = async () => {
+		try {
+			const result = await interactionApi.getLikedPosts(currentPage.value, pageSize.value)
+			if (result.data && Array.isArray(result.data)) {
+				posts.value = result.data
+			}
+		} catch (error) {
+			console.error('加载点赞列表失败:', error)
+		}
+	}
+
+	const formatTime = (dateStr: string): string => {
+		if (!dateStr) return '刚刚'
+		const date = new Date(dateStr)
+		const now = new Date()
+		const diff = now.getTime() - date.getTime()
+		const minutes = Math.floor(diff / 60000)
+		const hours = Math.floor(diff / 3600000)
+		const days = Math.floor(diff / 86400000)
+
+		if (minutes < 1) return '刚刚'
+		if (minutes < 60) return `${minutes}分钟前`
+		if (hours < 24) return `${hours}小时前`
+		if (days < 30) return `${days}天前`
+		return `${date.getMonth() + 1}月${date.getDate()}日`
+	}
+
+	const navTo = (url: string, post: PostSummary) => {
+		try {
+			uni.setStorageSync('tempPostData', JSON.stringify(post))
+		} catch (e) {
+			console.log('store post data failed')
+		}
+		uni.navigateTo({
+			url: `${url}?id=${post.id}`
+		})
+	}
+
+	const previewImage = (urls: string[], currentIndex: number) => {
+		uni.previewImage({
+			urls: urls,
+			current: urls[currentIndex]
+		})
+	}
+
+	const getImageUrls = (post: PostSummary): string[] => {
+		let urls: string[] = []
+		if (post.imageUrls && Array.isArray(post.imageUrls)) {
+			urls = post.imageUrls
+		} else if (post.imageUrls && typeof post.imageUrls === 'string') {
+			urls = [post.imageUrls]
+		}
+		return urls.map(url => url.trim().replace(/`/g, ''))
+	}
+
+	onMounted(() => {
+		const systemInfo = uni.getWindowInfo()
+		statusBarHeight.value = systemInfo.statusBarHeight
+		loadLikedPosts()
+	})
+</script>
+
+<style>
+	.header {
+		position: fixed;
+		left: 0;
+		top: 0;
+		width: 750rpx;
+		z-index: 100;
+		background-color: #fff;
+	}
+
+	.title-bar {
+		height: 55px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0 26rpx;
+	}
+
+	.image-scroll-view {
+		width: 100%;
+		display: flex;
+		flex-direction: row;
+	}
+
+	.image-scroll-inner {
+		display: flex;
+		flex-direction: row;
+		padding-right: 25rpx;
+	}
+
+	.post-image {
+		width: 280rpx;
+		height: auto;
+		border-radius: 7px;
+		flex-shrink: 0;
+		margin-right: 10rpx;
+	}
+</style>

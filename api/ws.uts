@@ -1,0 +1,198 @@
+type WSMessageType = 'comment' | 'reply' | 'like' | 'follow'
+
+const HTTP_BASE_URL = 'http://192.168.1.35:8081'
+
+interface WSUser {
+  userId: string
+  username: string
+  nickname: string
+  avatar?: string
+}
+
+interface WSMessage {
+  type: WSMessageType
+  fromUser: WSUser
+  postId?: number
+  commentId?: number
+  content?: string
+}
+
+interface WSOptions {
+  url?: string
+  reconnectDelay?: number
+  maxReconnectAttempts?: number
+}
+
+class WSClient {
+  private url: string
+  private reconnectDelay: number
+  private maxReconnectAttempts: number
+  private reconnectAttempts: number
+  private isConnected: boolean
+  private listeners: Map<string, ((event: WSMessage) => void)[]>
+  private timer: number | null
+  private socketTask: any
+
+  constructor(options: WSOptions = {}) {
+    this.url = options.url || '/ws'
+    this.reconnectDelay = options.reconnectDelay || 3000
+    this.maxReconnectAttempts = options.maxReconnectAttempts || 10
+    this.reconnectAttempts = 0
+    this.isConnected = false
+    this.listeners = new Map()
+    this.timer = null
+    this.socketTask = null
+  }
+
+  on(type: string, callback: (event: WSMessage) => void): void {
+    if (!this.listeners.has(type)) {
+      this.listeners.set(type, [])
+    }
+    this.listeners.get(type)?.push(callback)
+  }
+
+  off(type: string, callback?: (event: WSMessage) => void): void {
+    const callbacks = this.listeners.get(type)
+    if (callbacks) {
+      if (callback) {
+        const index = callbacks.indexOf(callback)
+        if (index > -1) {
+          callbacks.splice(index, 1)
+        }
+      } else {
+        this.listeners.set(type, [])
+      }
+    }
+  }
+
+  emit(type: string, data: WSMessage): void {
+    const callbacks = this.listeners.get(type)
+    callbacks?.forEach(callback => callback(data))
+    const allCallbacks = this.listeners.get('message')
+    allCallbacks?.forEach(callback => callback(data))
+  }
+
+  connect(): void {
+    if (this.isConnected) return
+
+    const token = uni.getStorageSync('token')
+    if (!token) {
+      console.warn('WebSocket: 用户未登录，无法建立连接')
+      return
+    }
+
+    const wsBaseUrl = HTTP_BASE_URL.startsWith('https://')
+      ? HTTP_BASE_URL.replace('https://', 'wss://')
+      : HTTP_BASE_URL.replace('http://', 'ws://')
+    const wsUrl = `${wsBaseUrl}${this.url}?token=${encodeURIComponent(token)}`
+
+    console.log('WebSocket: 正在连接...', wsUrl)
+
+    this.isConnected = true
+    this.reconnectAttempts = 0
+
+    this.socketTask = uni.connectSocket({
+      url: wsUrl,
+      header: {
+        'Authorization': `Bearer ${token}`
+      },
+      success: () => {
+        console.log('WebSocket: 连接请求已发送')
+      },
+      fail: (err: any) => {
+        console.error('WebSocket: 连接失败', err)
+        this.isConnected = false
+        this.handleReconnect()
+      }
+    })
+
+    this.socketTask.onOpen(() => {
+      console.log('WebSocket: 连接已打开')
+      this.reconnectAttempts = 0
+    })
+
+    this.socketTask.onMessage((res: any) => {
+      console.log('WebSocket: 收到原始消息', res.data)
+      try {
+        const data = JSON.parse(res.data)
+        console.log('WebSocket: 解析后的消息', data)
+        if (data.type && data.fromUser) {
+          this.emit(data.type, data as WSMessage)
+          this.emit('message', data as WSMessage)
+          console.log(`WebSocket: 已触发 ${data.type} 和 message 事件`)
+        } else {
+          this.emit('message', data as WSMessage)
+          console.log('WebSocket: 触发 message 事件')
+        }
+      } catch (e) {
+        console.error('WebSocket: 解析消息失败', e)
+      }
+    })
+
+    this.socketTask.onError((err: any) => {
+      console.error('WebSocket: 发生错误', err)
+    })
+
+    this.socketTask.onClose((code: number, reason: string) => {
+      console.log(`WebSocket: 连接关闭 (code: ${code}, reason: ${reason})`)
+      this.isConnected = false
+      if (code !== 1000) {
+        this.handleReconnect()
+      }
+    })
+  }
+
+  disconnect(code: number = 1000, reason: string = '正常关闭'): void {
+    this.isConnected = false
+    if (this.timer) {
+      clearTimeout(this.timer)
+      this.timer = null
+    }
+    if (this.socketTask) {
+      this.socketTask.close({ code, reason })
+      this.socketTask = null
+    }
+    console.log('WebSocket: 连接已断开')
+  }
+
+  send(data: any): void {
+    if (!this.isConnected || !this.socketTask) {
+      console.warn('WebSocket: 未连接，无法发送消息')
+      return
+    }
+    this.socketTask.send({
+      data: typeof data === 'string' ? data : JSON.stringify(data),
+      success: () => {
+        console.log('WebSocket: 消息发送成功')
+      },
+      fail: (err: any) => {
+        console.error('WebSocket: 消息发送失败', err)
+      }
+    })
+  }
+
+  private handleReconnect(): void {
+    if (!this.isConnected) return
+
+    this.reconnectAttempts++
+
+    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+      console.error('WebSocket: 达到最大重连次数，停止重连')
+      this.isConnected = false
+      return
+    }
+
+    const delay = this.reconnectDelay * this.reconnectAttempts
+    console.log(`WebSocket: ${delay}ms 后尝试重新连接 (${this.reconnectAttempts}/${this.maxReconnectAttempts})`)
+
+    this.timer = setTimeout(() => {
+      this.timer = null
+      this.connect()
+    }, delay) as unknown as number
+  }
+}
+
+const wsClient = new WSClient()
+
+export { wsClient, WSClient }
+export type { WSMessage, WSMessageType, WSUser }

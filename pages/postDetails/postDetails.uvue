@@ -1,0 +1,468 @@
+<template>
+	<view class="container">
+		<view class="header" :style="{ height: statusBarHeight + 50 + 'px' }">
+			<view :style="{ height: statusBarHeight + 'px' }" />
+			<view class="nav-bar">
+				<view class="nav-left" @tap="goBack">
+					<!-- <x-icon name="arrow-left-s-line" font-size="29" color="#000"></x-icon> -->
+					<text style="font-size: 26rpx;">返回</text>
+				</view>
+				<view class="nav-title">
+					<text class="title-text">串文</text>
+					<text class="title-text-tip">{{ viewCount }}次浏览</text>
+				</view>
+				<view class="nav-right">
+					<!-- <x-icon name="notification-2-line" font-size="26" color="#000"
+						style="margin-right: 24rpx;"></x-icon> -->
+					<!-- <x-icon name="chrome-line" font-size="27" color="#000"></x-icon> -->
+				</view>
+			</view>
+		</view>
+
+		<scroll-view class="information" :show-scrollbar="false" style="padding-bottom: 260rpx;">
+			<view v-if="post"
+				style="padding: 20rpx 30rpx;flex-direction: row;align-items: center;justify-content: space-between;">
+				<view style="flex-direction: row;align-items: center;">
+					<image src="/static/1.jpeg" style="width: 76rpx;height: 76rpx;border-radius: 76rpx;">
+					</image>
+					<view style="flex-direction: row;margin-left: 20rpx;">
+						<text style="font-size: 26rpx;font-weight: bold;">{{ post.author.nickname }}</text> <text
+							style="font-size: 24rpx;font-family: PFTX;color: #838383;">{{ formatTime(post.createdAt) }}</text>
+					</view>
+				</view>
+				<view class="follow-btn" :class="{ followed: isFollowing }" @click="toggleFollow">
+					<text class="follow-text" :class="{ followed: isFollowing }">
+						{{ isFollowing ? '已关注' : '关注' }}
+					</text>
+				</view>
+			</view>
+			<view v-if="post" style="padding: 0 30rpx;">
+				<text style="line-height: 1.59; font-size: 25rpx; color: #000;" selectable>{{ post.content }}</text>
+			</view>
+			<view v-if="post" style="flex-direction: row;margin: 30rpx;">
+				<view style="flex-direction: row;align-items: center;">
+					<!-- <x-icon name="heart-3-line" font-size="21" color="#696969"></x-icon> -->
+					<text style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ post.likesCount }}</text>
+				</view>
+				<view style="flex-direction: row;align-items: center;">
+					<!-- <x-icon name="chat-1-line" font-size="21" color="#696969"></x-icon> -->
+					<text
+						style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ post.commentsCount }}</text>
+				</view>
+				<view style="flex-direction: row;align-items: center;">
+					<!-- <x-icon name="creative-commons-sa-line" font-size="21" color="#696969"></x-icon> -->
+					<text style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;"></text>
+				</view>
+				<view style="flex-direction: row;align-items: center;">
+					<!-- <x-icon name="flight-takeoff-line" font-size="21" color="#696969"></x-icon> -->
+					<text style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ post.sharesCount }}</text>
+				</view>
+			</view>
+			<view style="width: 750rpx;height: 1rpx;background-color: #D8D8D8;transform: scaleY(0.5);">
+			</view>
+			<view style="padding: 30rpx;flex-direction: row;align-items: center;">
+				<text style="font-size: 28rpx;font-weight: bold;">最相关</text>
+				<!-- <x-icon name="arrow-down-s-line" font-size="20" color="#898989"></x-icon> -->
+			</view>
+			<view style="width: 750rpx;height: 1rpx;background-color: #D8D8D8;transform: scaleY(0.5);">
+			</view>
+
+			<view v-for="comment in topLevelComments" :key="comment.id">
+				<view style="flex-direction: row;padding: 20rpx 30rpx;border-bottom: 0.5rpx solid #D8D8D8;">
+					<image src="/static/1.jpeg" style="width: 70rpx;height: 70rpx;border-radius: 70rpx;">
+					</image>
+					<view style="margin-left: 22rpx;flex: 1;">
+						<view style="flex-direction: row;justify-content: space-between;align-items: center;">
+							<view style="flex-direction: row;">
+								<text style="font-size: 26rpx;font-weight: bold;">{{ comment.author.nickname }}</text>
+								<text
+									style="font-size: 24rpx;font-family: PFTX;color: #838383;">{{ formatTime(comment.createdAt) }}</text>
+							</view>
+							<!-- <x-icon name="more-fill" font-size="22" color="#747474"></x-icon> -->
+						</view>
+						<view style="width: 570rpx; margin-top: 8rpx;">
+							<text style="line-height: 1.59; font-size: 25rpx; color: #000;" selectable>{{ comment.content }}</text>
+						</view>
+						<view style="flex-direction: row;margin-top: 20rpx;">
+							<view style="flex-direction: row;align-items: center;">
+								<!-- <x-icon name="heart-3-line" font-size="21" color="#696969"></x-icon> -->
+								<text
+									style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ comment.likesCount }}</text>
+							</view>
+							<view style="flex-direction: row;align-items: center;" @click="replyToComment(comment)">
+								<!-- <x-icon name="chat-1-line" font-size="21" color="#696969"></x-icon> -->
+								<text style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">回复</text>
+							</view>
+							<view style="flex-direction: row;align-items: center;">
+								<!-- <x-icon name="creative-commons-sa-line" font-size="21" color="#696969"></x-icon> -->
+								<text style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;"></text>
+							</view>
+							<view style="flex-direction: row;align-items: center;">
+								<!-- <x-icon name="flight-takeoff-line" font-size="21" color="#696969"></x-icon> -->
+								<text style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">2</text>
+							</view>
+						</view>
+					</view>
+				</view>
+
+				<view v-if="comment.replies && comment.replies.length > 0">
+					<view v-for="reply in comment.replies" :key="reply.id">
+						<view style="background-color: #f8f8f8;">
+							<view
+								style="flex-direction: row;padding: 20rpx 30rpx 20rpx 120rpx;border-bottom: 0.5rpx solid #D8D8D8;">
+								<image src="/static/1.jpeg" 
+									style="width: 60rpx;height: 60rpx;border-radius: 60rpx;">
+								</image>
+								<view style="margin-left: 16rpx;flex: 1;">
+									<view
+										style="flex-direction: row;justify-content: space-between;align-items: center;">
+										<view style="flex-direction: row;">
+											<text
+												style="font-size: 24rpx;font-weight: bold;">{{ reply.author.nickname }}</text>
+											<text v-if="(reply as any).replyTo"
+												style="font-size: 22rpx;color: #1a89ff; margin-left: 8rpx;">回复
+												@{{ (reply as any).replyTo }}</text>
+											<text
+												style="font-size: 22rpx;font-family: PFTX;color: #838383; margin-left: 8rpx;">{{ formatTime(reply.createdAt) }}</text>
+										</view>
+										<!-- <x-icon name="more-fill" font-size="20" color="#747474"></x-icon> -->
+									</view>
+									<view style="width: 500rpx; margin-top: 6rpx;">
+										<text style="line-height: 1.59; font-size: 23rpx; color: #000;" selectable>{{ reply.content }}</text>
+									</view>
+									<view style="flex-direction: row;margin-top: 16rpx;">
+										<view style="flex-direction: row;align-items: center;">
+											<!-- <x-icon name="heart-3-line" font-size="19" color="#696969"></x-icon> -->
+											<text
+												style="font-size: 18rpx;color: #696969;padding: 0 25rpx 0 6rpx;">{{ reply.likesCount }}</text>
+										</view>
+										<view style="flex-direction: row;align-items: center;"
+											@click="replyToComment(reply)">
+											<!-- <x-icon name="chat-1-line" font-size="19" color="#696969"></x-icon> -->
+											<text
+												style="font-size: 18rpx;color: #696969;padding: 0 25rpx 0 6rpx;">回复</text>
+										</view>
+									</view>
+								</view>
+							</view>
+						</view>
+					</view>
+				</view>
+			</view>
+		</scroll-view>
+		<view @click="openInput"
+			style="background-color: #F1F1F1;box-shadow: 0px 0px 36rpx #c6c6c6; height: 86rpx;border-radius:30rpx;width: 690rpx;  margin: auto; position: fixed;left: 50%;bottom: 50px; transform: translateX(-50%);flex-direction: row;align-items: center;justify-content: center;">
+			<input type="text" :placeholder="replyComment ? `回复 @${replyComment.author.nickname}...` : '回复...'"
+				:disabled="true" placeholder-style="font-weight:300;font-size: 26rpx;"
+				style="width: 100%;height: 100%; padding-left: 30rpx;font-size: 26rpx;" />
+		</view>
+	</view>
+
+	<scroll-view v-show="visibleOrHidden" style="width: 750rpx;flex:1;position: fixed;top: 0;left: 0;z-index: 9999;"
+		:bounces="false">
+		<view style="width: 750rpx;height: 2000rpx;" @touchstart="closeInput">
+		</view>
+		<view
+			style="background-color: #F1F1F1;  box-shadow: 0px 0px 36rpx #c6c6c6; height: 86rpx;border-radius:30rpx;width: 690rpx;  margin: auto;flex-direction: row;align-items: center;">
+			<input ref="commentInput" type="text" v-model="commentContent"
+				:placeholder="replyComment ? `回复 @${replyComment.author.nickname}...` : '回复...'"
+				placeholder-style="font-weight:300;font-size: 26rpx;"
+				style="flex: 1;height: 100%; padding-left: 30rpx;font-size: 26rpx;" @blur="closeInput"
+				cursor-spacing="16" @confirm="submitComment" />
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="uts">
+	import { ref, computed, onMounted, nextTick } from 'vue'
+	import { postApi, type Post, type Comment } from '@/api/post.uts'
+	import { userApi } from '@/api/user.uts'
+
+	const statusBarHeight = ref(20)
+	const post = ref<Post | null>(null)
+	const comments = ref<Comment[]>([])
+	const viewCount = ref(12000)
+	const commentContent = ref('')
+	const postId = ref('1')
+	const replyComment = ref<Comment | null>(null)
+	const visibleOrHidden = ref(false)
+	const isFollowing = ref(false)
+	const commentInput = ref<HTMLInputElement | null>(null)
+
+	const topLevelComments = computed(() => {
+		const allComments : Comment[] = []
+		const flattenComments = (comments : Comment[]) => {
+			comments.forEach(c => {
+				if (!c.replies) c.replies = []
+				allComments.push(c)
+				if (c.replies && c.replies.length > 0) {
+					flattenComments(c.replies)
+				}
+			})
+		}
+		flattenComments(comments.value)
+
+		const commentMap = new Map<number, Comment>()
+		allComments.forEach(c => {
+			commentMap.set(c.id, c)
+		})
+
+		const topLevel : Comment[] = []
+		const allChildren : Comment[] = []
+
+		const getRootParent = (comment : Comment) : Comment | null => {
+			let current : Comment | null = comment
+			let visited = new Set()
+			while (current && current.parentId !== null && current.parentId !== undefined && !visited.has(current.id)) {
+				visited.add(current.id)
+				const pid = typeof current.parentId === 'string' ? parseInt(current.parentId, 10) : current.parentId
+				const parent = commentMap.get(pid)
+				if (parent) {
+					current = parent
+				} else {
+					break
+				}
+			}
+			if (current && (current.parentId === null || current.parentId === undefined)) {
+				return current
+			}
+			return null
+		}
+
+		allComments.forEach(c => {
+			if (c.parentId === null || c.parentId === undefined) {
+				if (!topLevel.some(t => t.id === c.id)) {
+					topLevel.push(c)
+				}
+			} else {
+				const parentId = typeof c.parentId === 'string' ? parseInt(c.parentId, 10) : c.parentId
+				const parentComment = commentMap.get(parentId)
+				if (parentComment) {
+					(c as any).replyTo = parentComment.author.nickname
+				}
+				if (!allChildren.some(t => t.id === c.id)) {
+					allChildren.push(c)
+				}
+			}
+		})
+
+		topLevel.forEach(parent => {
+			parent.replies = []
+			allChildren.forEach(child => {
+				const rootParent = getRootParent(child)
+				if (rootParent && rootParent.id === parent.id) {
+					parent.replies!.push(child)
+				}
+			})
+		})
+		return topLevel
+	})
+
+	const loadPost = async (postIdStr : string) => {
+		try {
+			const result = await postApi.getPostById(postIdStr)
+			if (result.data) {
+				post.value = result.data
+			}
+		} catch (error) {
+			console.error('加载帖子详情失败:', error)
+		}
+		await loadComments(postIdStr)
+	}
+
+	const checkFollowStatus = async () => {
+		if (!post.value || !post.value.author) return
+		try {
+			const result = await userApi.checkFollow(post.value.author.userId)
+			if (result.data !== undefined) {
+				isFollowing.value = result.data
+			}
+		} catch (error) {
+			console.error('检查关注状态失败:', error)
+		}
+	}
+
+	const loadComments = async (postIdStr : string) => {
+		try {
+			const result = await postApi.getPostComments(postIdStr)
+			if (result.data && Array.isArray(result.data)) {
+				comments.value = result.data
+			}
+		} catch (error) {
+			console.error('加载评论失败:', error)
+		}
+	}
+
+	const formatTime = (dateStr : string) : string => {
+		if (!dateStr) return '刚刚'
+		const date = new Date(dateStr)
+		const now = new Date()
+		const diff = now.getTime() - date.getTime()
+		const minutes = Math.floor(diff / 60000)
+		const hours = Math.floor(diff / 3600000)
+		const days = Math.floor(diff / 86400000)
+
+		if (minutes < 1) return '刚刚'
+		if (minutes < 60) return `${minutes}分钟前`
+		if (hours < 24) return `${hours}小时前`
+		if (days < 30) return `${days}天前`
+		return `${date.getMonth() + 1}月${date.getDate()}日`
+	}
+
+	const goBack = () => {
+		uni.navigateBack()
+	}
+
+	const openInput = () => {
+		visibleOrHidden.value = true
+		nextTick(() => {
+			if (commentInput.value) {
+				commentInput.value.focus()
+			}
+		})
+	}
+
+	const closeInput = () => {
+		visibleOrHidden.value = false
+		replyComment.value = null
+	}
+
+	const submitComment = async () => {
+		const content = commentContent.value.trim()
+		if (!content) {
+			uni.showToast({ title: '请输入评论内容', icon: 'none' })
+			return
+		}
+		try {
+			await postApi.createComment({
+				postId: Number(postId.value),
+				content: content,
+				parentId: replyComment.value ? replyComment.value.id : null
+			})
+
+			commentContent.value = ''
+			visibleOrHidden.value = false
+			replyComment.value = null
+			await loadComments(postId.value)
+		} catch (error) {
+			console.error('发表评论失败:', error)
+		}
+	}
+
+	const replyToComment = (comment : Comment) => {
+		replyComment.value = comment
+		openInput()
+	}
+
+	const cancelReply = () => {
+		replyComment.value = null
+	}
+
+	const toggleFollow = async () => {
+		if (!post.value || !post.value.author) return
+		try {
+			if (isFollowing.value) {
+				isFollowing.value = false
+				await userApi.unfollow(post.value.author.userId)
+			} else {
+				isFollowing.value = true
+				await userApi.follow(post.value.author.userId)
+			}
+		} catch (error) {
+			console.error('关注失败:', error)
+			isFollowing.value = !isFollowing.value
+		}
+	}
+	onLoad((options : OnLoadOptions) => {
+		statusBarHeight.value = uni.getSystemInfoSync().statusBarHeight
+		postId.value = options.id || '1'
+		try {
+			const tempPostData = uni.getStorageSync('tempPostData')
+			if (tempPostData) {
+				const tempPost = JSON.parse(tempPostData)
+				if (tempPost && tempPost.id === Number(postId.value)) {
+					post.value = tempPost
+					uni.removeStorageSync('tempPostData')
+					loadComments(postId.value)
+					checkFollowStatus()
+					return
+				}
+			}
+		} catch (e) {
+			console.log('read temp post data failed')
+		}
+
+		loadPost(postId.value)
+	})
+</script>
+
+<style>
+	.container {
+		flex: 1;
+		background-color: #f8f8f8;
+	}
+
+	.nav-bar {
+		height: 50px;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.nav-left {
+		width: 200rpx;
+		padding: 0 20rpx;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.nav-right {
+		width: 200rpx;
+		flex-direction: row;
+		align-items: center;
+		padding: 0 30rpx;
+		justify-content: flex-end;
+	}
+
+	.nav-title {
+		flex: 1;
+		align-items: center;
+	}
+
+	.title-text {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #000;
+	}
+
+	.title-text-tip {
+		font-size: 22rpx;
+		color: #999;
+	}
+
+	.information {
+		flex: 1;
+	}
+
+	.follow-btn {
+		padding: 16rpx 22rpx;
+		border-radius: 14rpx;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		background-color: #000;
+	}
+
+	.follow-btn.followed {
+		background-color: #f0f0f0;
+	}
+
+	.follow-text {
+		font-size: 20rpx;
+		font-weight: bold;
+		color: #fff;
+	}
+
+	.follow-text.followed {
+		color: #333;
+	}
+</style>

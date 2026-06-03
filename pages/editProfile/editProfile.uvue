@@ -1,0 +1,350 @@
+<template>
+	<view class="container">
+		<view class="header" :style="{ height: statusBarHeight + 55 + 'px' }">
+			<view :style="{ height: statusBarHeight + 'px' }" />
+			<view class="title-bar">
+				<view class="back-btn" @click="goBack">
+					<image src="/static/img/back.png" mode="widthFix" style="width: 40rpx;height: auto;">
+					</image>
+				</view>
+				<text class="title">编辑主页</text>
+				<view class="save-btn" @click="saveProfile">
+					<text style="color: #1DA1F2;font-size: 28rpx;font-weight: bold;">保存</text>
+				</view>
+			</view>
+		</view>
+
+		<scroll-view class="scroll-view" direction="vertical" :show-scrollbar="false"
+			:style="{ height: `calc(100vh - ${statusBarHeight + 55}px)`, marginTop: statusBarHeight + 55 + 'px' }">
+
+			<view class="profile-section">
+				<view class="avatar-row">
+					<view class="avatar-wrapper">
+						<image class="avatar" :src="formData.avatar" mode="aspectFill">
+						</image>
+						<view class="avatar-edit" @click="uploadAvatar">
+							<image src="/static/img/camera.png" mode="widthFix" style="width: 32rpx;height: auto;">
+							</image>
+						</view>
+					</view>
+					<text class="avatar-label">头像</text>
+				</view>
+			</view>
+
+			<view class="form-section">
+				<view class="form-item">
+					<text class="form-label">昵称</text>
+					<input class="form-input" v-model="formData.nickname" placeholder="请输入昵称" />
+				</view>
+
+				<view class="form-item">
+					<text class="form-label">用户名</text>
+					<view class="username-input-wrapper">
+						<text class="username-at">@</text>
+						<input class="form-input username-input" v-model="formData.username" placeholder="用户名" />
+					</view>
+					<text class="form-hint">用户名只能包含字母、数字和下划线</text>
+				</view>
+
+				<view class="form-item">
+					<text class="form-label">简介</text>
+					<textarea class="form-textarea" v-model="formData.bio" placeholder="介绍一下你自己..." :maxlength="160">
+					</textarea>
+					<text class="form-hint">{{ formData.bio.length }}/160</text>
+				</view>
+
+				<view class="form-item">
+					<text class="form-label">位置</text>
+					<input class="form-input" v-model="formData.location" placeholder="添加位置" />
+				</view>
+			</view>
+
+			<view class="divider"></view>
+
+			<view class="action-section">
+				<view class="action-item" @click="changePassword">
+					<text class="action-text">修改密码</text>
+					<image src="/static/img/arrow-right.png" mode="widthFix" style="width: 30rpx;height: auto;">
+					</image>
+				</view>
+				<view class="action-item" @click="manageAccount">
+					<text class="action-text">账号管理</text>
+					<image src="/static/img/arrow-right.png" mode="widthFix" style="width: 30rpx;height: auto;">
+					</image>
+				</view>
+			</view>
+		</scroll-view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { ref, reactive, onMounted } from 'vue'
+
+	const statusBarHeight = ref(0)
+
+	const formData = reactive({
+		avatar: 'https://neeko-copilot.bytedance.net/api/text2image?prompt=avatar%20portrait%20user%20profile%20picture&image_size=square',
+		nickname: '',
+		username: '',
+		bio: '',
+		location: ''
+	})
+
+	const loadUserInfo = () => {
+		try {
+			const userInfoStr = uni.getStorageSync('userInfo')
+			if (userInfoStr) {
+				const userData = JSON.parse(userInfoStr)
+				formData.nickname = userData.nickname || userData.username || ''
+				formData.username = userData.username || ''
+				formData.bio = userData.bio || ''
+				formData.location = userData.location || ''
+				formData.avatar = userData.avatar || formData.avatar
+			}
+		} catch (e) {
+			console.error('加载用户信息失败:', e)
+		}
+	}
+
+	const goBack = () => {
+		uni.navigateBack()
+	}
+
+	const uploadAvatar = () => {
+		uni.chooseImage({
+			count: 1,
+			sizeType: ['compressed'],
+			sourceType: ['album', 'camera'],
+			success: (res) => {
+				const tempFilePath = res.tempFilePaths[0]
+				formData.avatar = tempFilePath
+			}
+		})
+	}
+
+	const saveProfile = () => {
+		if (!formData.nickname.trim()) {
+			uni.showToast({
+				title: '请输入昵称',
+				icon: 'none'
+			})
+			return
+		}
+
+		try {
+			const userInfoStr = uni.getStorageSync('userInfo')
+			let userData = {}
+			if (userInfoStr) {
+				userData = JSON.parse(userInfoStr)
+			}
+
+			Object.assign(userData, {
+				nickname: formData.nickname,
+				username: formData.username,
+				bio: formData.bio,
+				location: formData.location,
+				avatar: formData.avatar
+			})
+
+			uni.setStorageSync('userInfo', JSON.stringify(userData))
+
+			uni.showToast({
+				title: '保存成功',
+				icon: 'success'
+			})
+
+			setTimeout(() => {
+				uni.navigateBack()
+			}, 1000)
+		} catch (e) {
+			console.error('保存用户信息失败:', e)
+			uni.showToast({
+				title: '保存失败',
+				icon: 'none'
+			})
+		}
+	}
+
+	const changePassword = () => {
+		uni.showToast({
+			title: '修改密码功能开发中',
+			icon: 'none'
+		})
+	}
+
+	const manageAccount = () => {
+		uni.showToast({
+			title: '账号管理功能开发中',
+			icon: 'none'
+		})
+	}
+
+	onMounted(() => {
+		const systemInfo = uni.getWindowInfo()
+		statusBarHeight.value = systemInfo.statusBarHeight
+		loadUserInfo()
+	})
+</script>
+
+<style>
+	.container {
+		position: relative;
+		width: 750rpx;
+		flex: 1;
+		background-color: #fff;
+	}
+
+	.header {
+		position: fixed;
+		left: 0;
+		top: 0;
+		width: 750rpx;
+		z-index: 100;
+		background-color: #fff;
+	}
+
+	.title-bar {
+		height: 55px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0 24rpx;
+	}
+
+	.back-btn {
+		width: 80rpx;
+		align-items: center;
+	}
+
+	.title {
+		font-size: 32rpx;
+		font-weight: bold;
+		color: #333;
+	}
+
+	.save-btn {
+		width: 80rpx;
+		justify-content: flex-end;
+	}
+
+	.scroll-view {
+		background-color: #fff;
+	}
+
+	.profile-section {
+		padding: 40rpx 24rpx;
+		background-color: #f8f8f8;
+	}
+
+	.avatar-row {
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.avatar-wrapper {
+		position: relative;
+		width: 200rpx;
+		height: 200rpx;
+		border-radius: 100rpx;
+		overflow: hidden;
+		border: 4rpx solid #fff;
+		box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.1);
+	}
+
+	.avatar {
+		width: 100%;
+		height: 100%;
+	}
+
+	.avatar-edit {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		width: 56rpx;
+		height: 56rpx;
+		background-color: #1DA1F2;
+		border-radius: 100rpx;
+		align-items: center;
+		justify-content: center;
+		border: 4rpx solid #fff;
+	}
+
+	.avatar-label {
+		margin-top: 20rpx;
+		font-size: 24rpx;
+		color: #999;
+	}
+
+	.form-section {
+		padding: 0 24rpx;
+	}
+
+	.form-item {
+		padding: 30rpx 0;
+		border-bottom: 1rpx solid #f0f0f0;
+	}
+
+	.form-label {
+		font-size: 26rpx;
+		color: #333;
+		margin-bottom: 16rpx;
+	}
+
+	.form-input {
+		font-size: 28rpx;
+		color: #333;
+		padding: 16rpx 0;
+	}
+
+	.username-input-wrapper {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.username-at {
+		font-size: 28rpx;
+		color: #999;
+		margin-right: 8rpx;
+	}
+
+	.username-input {
+		flex: 1;
+	}
+
+	.form-textarea {
+		width: 100%;
+		height: 200rpx;
+		font-size: 28rpx;
+		color: #333;
+		padding: 16rpx 0;
+	}
+
+	.form-hint {
+		font-size: 22rpx;
+		color: #999;
+		margin-top: 8rpx;
+	}
+
+	.divider {
+		height: 20rpx;
+		background-color: #f8f8f8;
+		margin: 20rpx 0;
+	}
+
+	.action-section {
+		padding: 0 24rpx;
+	}
+
+	.action-item {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 30rpx 0;
+		border-bottom: 1rpx solid #f0f0f0;
+	}
+
+	.action-text {
+		font-size: 28rpx;
+		color: #333;
+	}
+</style>

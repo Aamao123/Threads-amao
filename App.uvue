@@ -1,0 +1,250 @@
+<script lang="uts">
+	import { wsClient } from './api/ws.uts'
+	import { tabController } from './utils/tabController.ts'
+
+	let firstBackTime = 0
+
+	function initPushMessageCallback() {
+		uni.onPushMessage((res: any) => {
+			console.log('onPushMessage 回调:', res)
+			if (res.data && res.data.payload) {
+				const path = res.data.payload.path
+				if (path) {
+					if (path.includes('/message')) {
+						const success = tabController.switchToMessage()
+						if (success) {
+							console.log('通过 tabController 切换到消息页面')
+						} else {
+							console.warn('tabController 切换失败，尝试其他方式')
+						}
+					}
+				}
+			}
+		})
+		console.log('推送消息回调已注册')
+	}
+
+	function initWebSocket() {
+		const token = uni.getStorageSync('token')
+		if (!token) {
+			console.log('WebSocket: 用户未登录，跳过连接')
+			return
+		}
+
+		// wsClient.on('message', (data) => {
+		// 	console.log('WebSocket 收到 message 事件:', data)
+		// 	uni.showToast({
+		// 		title: `收到消息: ${JSON.stringify(data)}`,
+		// 		icon: 'none'
+		// 	})
+		// })
+
+		wsClient.on('comment', (data) => {
+			console.log('WebSocket 收到 comment 事件:', data)
+			uni.createPushMessage({
+				title: `${data.fromUser.nickname} 评论了你的帖子`,
+				content: data.content || '点击查看详情',
+				payload: {
+					path: '/pages/tabbar/message',
+					postId: data.postId
+				},
+				success: () => {
+					console.log('推送消息创建成功')
+				},
+				fail: (err) => {
+					console.error('推送消息创建失败:', err)
+				}
+			})
+		})
+
+		wsClient.on('reply', (data) => {
+			console.log('WebSocket 收到 reply 事件:', data)
+			uni.createPushMessage({
+				title: `${data.fromUser.nickname} 回复了你的评论`,
+				content: data.content || '点击查看详情',
+				payload: {
+					path: '/pages/tabbar/message'
+				},
+				success: () => {
+					console.log('推送消息创建成功')
+				},
+				fail: (err) => {
+					console.error('推送消息创建失败:', err)
+				}
+			})
+		})
+
+		wsClient.on('like', (data) => {
+			console.log('WebSocket 收到 like 事件:', data)
+			uni.createPushMessage({
+				title: `${data.fromUser.nickname} 点赞了你的帖子`,
+				content: '点击查看详情',
+				payload: {
+					path: '/pages/tabbar/message'
+				},
+				success: () => {
+					console.log('推送消息创建成功')
+				},
+				fail: (err) => {
+					console.error('推送消息创建失败:', err)
+				}
+			})
+		})
+
+		wsClient.on('follow', (data) => {
+			console.log('WebSocket 收到 follow 事件:', data)
+			uni.createPushMessage({
+				title: `${data.fromUser.nickname} 关注了你`,
+				content: '点击查看详情',
+				payload: {
+					path: '/pages/tabbar/message'
+				},
+				success: () => {
+					console.log('推送消息创建成功')
+				},
+				fail: (err) => {
+					console.error('推送消息创建失败:', err)
+				}
+			})
+		})
+
+		wsClient.connect()
+		console.log('WebSocket: 开始连接...')
+	}
+
+	export default {
+		onLaunch: function () {
+			// #ifdef APP||WEB
+			uni.loadFontFace({
+				global: true,
+				family: 'remixicon',
+				source: "url('/static/tmui4xLibs/static/remixicon.ttf')",
+				success() {
+					uni.setStorageSync("loadedFontBytmx", "true")
+					console.log('global loadFontFace uni.ttf success===')
+				},
+				fail(error) {
+					uni.setStorageSync("loadedFontBytmx", "")
+					console.warn('global loadFontFace uni.ttf fail--', error.errMsg)
+				},
+			})
+			uni.loadFontFace({
+				global: true,
+				family: 'DIN',
+				source: "url('/static/font/DIN-Medium.otf')",
+				success() {
+					console.log('DIN 字体加载成功')
+				},
+				fail(error) {
+					console.warn('DIN 字体加载失败', error.errMsg)
+				},
+			})
+			uni.loadFontFace({
+				global: true,
+				family: 'PFBOLD',
+				source: "url('/static/font/PFBOLD.ttf')",
+				success() {
+					console.log('PFBOLD 字体加载成功')
+				},
+				fail(error) {
+					console.warn('PFBOLD 字体加载失败', error.errMsg)
+				},
+			})
+			uni.loadFontFace({
+				global: true,
+				family: 'ShanghaiGB',
+				source: "url('/static/font/ShanghaiGB.ttf')",
+				success() {
+					console.log('ShanghaiGB 字体加载成功')
+				},
+				fail(error) {
+					console.warn('ShanghaiGB 字体加载失败', error.errMsg)
+				},
+			})
+			uni.loadFontFace({
+				global: true,
+				family: 'PFJX',
+				source: "url('/static/font/PFJX.ttf')",
+				success() {
+					console.log('苹方黑体-极细-简 字体加载成功')
+				},
+				fail(error) {
+					console.warn('苹方黑体-极细-简 字体加载失败', error.errMsg)
+				},
+			})
+			uni.loadFontFace({
+				global: true,
+				family: 'PFZC',
+				source: "url('/static/font/PFZC.ttf')",
+				success() {
+					console.log('苹方黑体-中粗体-简 字体加载成功')
+				},
+				fail(error) {
+					console.warn('苹方黑体-中粗体-简 字体加载失败', error.errMsg)
+				},
+			})
+			uni.loadFontFace({
+				global: true,
+				family: 'PFTX',
+				source: "url('/static/font/PingFang-ExtraLight-1.ttf')",
+				success() {
+					console.log('苹方黑体-特细-简 字体加载成功')
+				},
+				fail(error) {
+					console.warn('苹方黑体-特细-简 字体加载失败', error.errMsg)
+				},
+			})
+			uni.loadFontFace({
+				global: true,
+				family: 'PFX',
+				source: "url('/static/font/PFX.ttf')",
+				success() {
+					console.log('苹方黑体-细-简 字体加载成功')
+				},
+				fail(error) {
+					console.warn('苹方黑体-细-简 字体加载失败', error.errMsg)
+				},
+			})
+			uni.loadFontFace({
+				global: true,
+				family: 'PFQX',
+				source: "url('/static/font/PFQX.ttf')",
+				success() {
+					console.log('苹方黑体-迁细-简 字体加载成功')
+				},
+				fail(error) {
+					console.warn('苹方黑体-迁细-简 字体加载失败', error.errMsg)
+				},
+			})
+			// #endif
+
+			initPushMessageCallback()
+			initWebSocket()
+		},
+		onShow: function (options: any) {},
+		onHide: function () {
+			wsClient.disconnect()
+		},
+		onLastPageBackPress: function () {
+			// #ifdef APP
+			if (firstBackTime == 0) {
+				uni.showToast({
+					title: '再按一次退出应用',
+					position: 'bottom',
+				})
+				firstBackTime = Date.now()
+				setTimeout(() => {
+					firstBackTime = 0
+				}, 2000)
+			} else if (Date.now() - firstBackTime < 2000) {
+				firstBackTime = Date.now()
+				uni.exit()
+			}
+			// #endif
+		},
+		onExit: function () {},
+	}
+</script>
+
+<style>
+</style>

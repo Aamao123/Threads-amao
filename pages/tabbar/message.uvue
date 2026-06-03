@@ -1,0 +1,266 @@
+<template>
+	<view class="main-content">
+		<view class="header" :style="{ height: statusBarHeight + 55 + 'px' }">
+			<view :style="{ height: statusBarHeight + 'px' }" />
+			<view class="title-bar">
+				<text style="font-size: 48rpx;font-weight: bold;font-family: DIN;">消息</text>
+			</view>
+		</view>
+
+		<view class="content-area">
+			<scroll-view class="nav-scroll" direction="horizontal" :show-scrollbar="false" :scroll-left="navScrollLeft">
+				<view class="nav-list">
+					<text v-for="(item, index) in navList" :key="index" :id="'nav-' + index" class="nav-item"
+						:class="{ active: currentNav === index }" @tap="switchNav(index)">
+						{{ item }}
+					</text>
+				</view>
+			</scroll-view>
+
+			<scroll-view class="message-scroll">
+				<view v-if="filteredMessages.length > 0">
+					<view v-for="msg in filteredMessages" :key="msg.messageId" class="message-item">
+						<image src="/static/1.jpeg" class="avatar"></image>
+						<view class="message-content">
+							<view class="message-header">
+								<text class="nickname">{{ msg.fromNickname }}</text>
+								<text class="action">{{ getActionText(msg.type) }}</text>
+							</view>
+							<text class="message-text">{{ msg.content }}</text>
+							<text class="time">{{ formatTime(msg.createdAt) }}</text>
+						</view>
+					</view>
+				</view>
+				<view v-else class="empty-state">
+					<text class="empty-text">暂无消息</text>
+				</view>
+			</scroll-view>
+		</view>
+	</view>
+
+	<!-- <scroll-view style="flex: 1;">
+		<view class="header" :style="{ height: statusBarHeight + 55 + 'px' }">
+			<view :style="{ height: statusBarHeight + 'px' }" />
+			<view class="title-bar">
+				<text style="font-size: 48rpx;font-weight: bold;font-family: DIN;">消息</text>
+			</view>
+		</view>
+		<scroll-view class="nav-scroll" direction="horizontal" :show-scrollbar="false" :scroll-left="navScrollLeft">
+			<view class="nav-list">
+				<text v-for="(item, index) in navList" :key="index" :id="'nav-' + index" class="nav-item"
+					:class="{ active: currentNav === index }" @tap="switchNav(index)">
+					{{ item }}
+				</text>
+			</view>
+		</scroll-view>
+		<scroll-view class="message-scroll">
+			<view v-if="filteredMessages.length > 0">
+				<view v-for="msg in filteredMessages" :key="msg.messageId" class="message-item">
+					<image src="/static/1.jpeg"  class="avatar"></image>
+					<view class="message-content">
+						<view class="message-header">
+							<text class="nickname">{{ msg.fromNickname }}</text>
+							<text class="action">{{ getActionText(msg.type) }}</text>
+						</view>
+						<text class="message-text">{{ msg.content }}</text>
+						<text class="time">{{ formatTime(msg.createdAt) }}</text>
+					</view>
+				</view>
+			</view>
+			<view v-else class="empty-state">
+				<text class="empty-text">暂无消息</text>
+			</view>
+		</scroll-view>
+	</scroll-view> -->
+</template>
+
+<script setup lang="uts">
+	import { ref, computed, onMounted } from 'vue'
+	import { messageApi, type Message } from '@/api/message.uts'
+
+	const statusBarHeight = ref(0)
+	const navList = ref(['评论和@', '赞和收藏', '新增关注'])
+	const currentNav = ref(0)
+	const navScrollLeft = ref(0)
+	const screenWidth = ref(0)
+	const messages = ref<Message[]>([])
+	const currentPage = ref(0)
+	const pageSize = ref(20)
+
+	const filteredMessages = computed(() => {
+		const typeMap = ['comment', 'like', 'follow']
+		return messages.value.filter(msg => msg.type === typeMap[currentNav.value])
+	})
+
+	const loadMessages = async () => {
+		try {
+			const result = await messageApi.getMessages(currentPage.value, pageSize.value)
+			if (result.data && Array.isArray(result.data)) {
+				messages.value = result.data
+				console.log("消息", messages.value)
+			}
+		} catch (error) {
+			console.error('加载消息失败:', error)
+		}
+	}
+
+	const switchNav = (index : number) => {
+		if (currentNav.value === index) return
+		currentNav.value = index
+		loadMessages()
+	}
+
+	const formatTime = (dateStr : string) : string => {
+		if (!dateStr) return '刚刚'
+		const date = new Date(dateStr)
+		const now = new Date()
+		const diff = now.getTime() - date.getTime()
+		const minutes = Math.floor(diff / 60000)
+		const hours = Math.floor(diff / 3600000)
+		const days = Math.floor(diff / 86400000)
+
+		if (minutes < 1) return '刚刚'
+		if (minutes < 60) return `${minutes}分钟前`
+		if (hours < 24) return `${hours}小时前`
+		if (days < 30) return `${days}天前`
+		return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+	}
+
+	const getActionText = (type : string) : string => {
+		const actionMap : Record<string, string> = {
+			comment: '评论了你的笔记',
+			like: '赞了你的笔记',
+			follow: '关注了你'
+		}
+		return actionMap[type] || ''
+	}
+
+	onMounted(() => {
+		const systemInfo = uni.getSystemInfoSync()
+		statusBarHeight.value = systemInfo.statusBarHeight
+		screenWidth.value = systemInfo.windowWidth
+		loadMessages()
+	})
+</script>
+
+<style>
+	.main-content {
+		position: relative;
+		width: 750rpx;
+		flex: 1;
+	}
+
+	.header {
+		width: 750rpx;
+		z-index: 100;
+		background-color: #fff;
+	}
+
+	.content-area {
+		width: 750rpx;
+		flex: 1;
+	}
+
+	.title-bar {
+		height: 55px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0 26rpx;
+	}
+
+	.nav-scroll {
+		width: 750rpx;
+		height: 44px;
+		background-color: #fff;
+		border-bottom: 0.5rpx solid #f0f0f0;
+	}
+
+	.nav-list {
+		flex-direction: row;
+		padding: 0 26rpx;
+		height: 44px;
+		white-space: nowrap;
+	}
+
+	.nav-item {
+		height: 44px;
+		line-height: 44px;
+		margin-right: 24px;
+		font-size: 28rpx;
+		color: #999;
+	}
+
+	.nav-item.active {
+		color: #333;
+		font-weight: bold;
+	}
+
+	.message-scroll {
+		flex: 1;
+		background-color: #fff;
+	}
+
+	.message-item {
+		flex-direction: row;
+		padding: 20rpx 26rpx;
+		background-color: #fff;
+		border-bottom: 0.5rpx solid #f0f0f0;
+	}
+
+	.avatar {
+		width: 70rpx;
+		height: 70rpx;
+		border-radius: 50%;
+		flex-shrink: 0;
+	}
+
+	.message-content {
+		flex: 1;
+		margin-left: 20rpx;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.message-header {
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 8rpx;
+	}
+
+	.nickname {
+		font-size: 26rpx;
+		font-weight: bold;
+		color: #333;
+	}
+
+	.action {
+		font-size: 24rpx;
+		color: #666;
+		margin-left: 8rpx;
+	}
+
+	.message-text {
+		font-size: 25rpx;
+		color: #333;
+		line-height: 1.5;
+		margin-bottom: 6rpx;
+	}
+
+	.time {
+		font-size: 22rpx;
+		color: #999;
+	}
+
+	.empty-state {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		height: 300rpx;
+	}
+
+	.empty-text {
+		font-size: 28rpx;
+		color: #999;
+	}
+</style>

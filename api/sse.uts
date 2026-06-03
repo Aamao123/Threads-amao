@@ -1,0 +1,173 @@
+type SSEEventType = 'comment' | 'reply' | 'like' | 'follow'
+
+interface SSEUser {
+  userId: string
+  username: string
+  nickname: string
+  avatar?: string
+}
+
+interface SSEMessage {
+  type: SSEEventType
+  fromUser: SSEUser
+  postId?: number
+  commentId?: number
+  content?: string
+}
+
+interface SSEOptions {
+  url?: string
+  reconnectDelay?: number
+  maxReconnectAttempts?: number
+}
+
+class SSEClient {
+  private url: string
+  private reconnectDelay: number
+  private maxReconnectAttempts: number
+  private reconnectAttempts: number
+  private isConnected: boolean
+  private listeners: Map<string, ((event: SSEMessage) => void)[]>
+  private timer: number | null
+  private eventId: number
+
+  constructor(options: SSEOptions = {}) {
+    this.url = options.url || '/sse/connect'
+    this.reconnectDelay = options.reconnectDelay || 3000
+    this.maxReconnectAttempts = options.maxReconnectAttempts || 10
+    this.reconnectAttempts = 0
+    this.isConnected = false
+    this.listeners = new Map()
+    this.timer = null
+    this.eventId = 0
+  }
+
+  on(type: string, callback: (event: SSEMessage) => void): void {
+    if (!this.listeners.has(type)) {
+      this.listeners.set(type, [])
+    }
+    this.listeners.get(type)?.push(callback)
+  }
+
+  off(type: string, callback?: (event: SSEMessage) => void): void {
+    const callbacks = this.listeners.get(type)
+    if (callbacks) {
+      if (callback) {
+        const index = callbacks.indexOf(callback)
+        if (index > -1) {
+          callbacks.splice(index, 1)
+        }
+      } else {
+        this.listeners.set(type, [])
+      }
+    }
+  }
+
+  emit(type: string, data: SSEMessage): void {
+    const callbacks = this.listeners.get(type)
+    callbacks?.forEach(callback => callback(data))
+    const allCallbacks = this.listeners.get('message')
+    allCallbacks?.forEach(callback => callback(data))
+  }
+
+  connect(): void {
+    if (this.isConnected) return
+    
+    const token = uni.getStorageSync('token')
+    if (!token) {
+      console.warn('SSE: 用户未登录，无法建立连接')
+      return
+    }
+
+    this.isConnected = true
+    this.reconnectAttempts = 0
+    this.poll()
+  }
+
+  disconnect(): void {
+    this.isConnected = false
+    if (this.timer) {
+      clearTimeout(this.timer)
+      this.timer = null
+    }
+    console.log('SSE: 连接已断开')
+  }
+
+  private poll(): void {
+    if (!this.isConnected) return
+
+    const token = uni.getStorageSync('token')
+    if (!token) {
+      this.disconnect()
+      return
+    }
+
+    const BASE_URL = 'http://192.168.1.27:8081'
+    const fullUrl = `${BASE_URL}${this.url}?eventId=${this.eventId}`
+
+    uni.request({
+      url: fullUrl,
+      method: 'GET',
+      header: {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'text/event-stream'
+      },
+      timeout: 60000,
+      success: (res) => {
+        if (!this.isConnected) return
+
+        const data = res.data
+        if (data && typeof data === 'object') {
+          try {
+            const messages = Array.isArray(data) ? data : [data]
+            messages.forEach((msg: any) => {
+              if (msg.type && msg.fromUser) {
+                this.eventId = msg.id || ++this.eventId
+                this.emit(msg.type, msg as SSEMessage)
+              }
+            })
+          } catch (e) {
+            console.error('SSE: 解析消息失败', e)
+          }
+        }
+        
+        this.reconnectAttempts = 0
+        this.poll()
+      },
+      fail: (err) => {
+        console.error('SSE: 请求失败', err)
+        this.handleReconnect()
+      },
+      complete: () => {
+        if (this.isConnected && !this.timer) {
+          this.poll()
+        }
+      }
+    })
+  }
+
+  private handleReconnect(): void {
+    if (!this.isConnected) return
+
+    this.reconnectAttempts++
+    
+    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+      console.error('SSE: 达到最大重连次数，停止重连')
+      this.disconnect()
+      return
+    }
+
+    const delay = this.reconnectDelay * this.reconnectAttempts
+    console.log(`SSE: ${delay}ms 后尝试重新连接 (${this.reconnectAttempts}/${this.maxReconnectAttempts})`)
+    
+    this.timer = setTimeout(() => {
+      this.timer = null
+      this.poll()
+    }, delay) as unknown as number
+  }
+}
+
+const sseClient = new SSEClient()
+
+export { sseClient, SSEClient }
+export type { SSEMessage, SSEEventType, SSEUser }

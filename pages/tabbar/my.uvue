@@ -1,0 +1,642 @@
+<template>
+	<view class="main-content">
+		<view class="header" :style="{ height: statusBarHeight + 55 + 'px' }">
+			<view :style="{ height: statusBarHeight + 'px' }" />
+			<view class="title-bar">
+				<view>
+					<image class="logo-wrapper" src="/static/yki.png"></image>
+				</view>
+				<view class="header-right">
+					<image src="/static/square/searchs.png" mode="widthFix" style="width: 40rpx;height: auto;">
+					</image>
+					<image src="/static/home/more-home.png" mode="widthFix" style="width: 40rpx;height: auto;"
+						@click="goToSettings">
+					</image>
+				</view>
+			</view>
+		</view>
+		<scroll-view ref="listView" class="scroll-view" direction="vertical" @scroll="scrollFn" :show-scrollbar="false">
+			<view class="my-profile">
+				<view class="my-info" @click="toLogin">
+					<view class="my-detail">
+						<text class="my-nickname">{{ userInfo.nickname || userInfo.username }}</text>
+						<text class="my-userid">{{ userInfo.userId }}</text>
+					</view>
+					<image class="my-avatar" :src="userInfo.avatar ? userInfo.avatar : '/static/img/1.png'"
+						mode="aspectFill">
+					</image>
+				</view>
+
+				<view style="width: 500rpx;">
+					<text style="line-height: 1.59; font-size: 25rpx; color: #545454;">{{ userInfo.bio }}</text>
+				</view>
+
+				<view style="flex-direction: row;align-items: center; justify-content: space-between;padding: 20rpx 0;">
+					<view class="my-stats">
+						<view class="my-stat-item" @click="emit('openHalfScreen', 'following')">
+							<text class="my-stat-num">{{ userInfo.followingCount }}</text>
+							<text class="my-stat-label">关注</text>
+						</view>
+						<view class="my-stat-item" @click="emit('openHalfScreen', 'followers')">
+							<text class="my-stat-num">{{ userInfo.followersCount }}</text>
+							<text class="my-stat-label">粉丝</text>
+						</view>
+					</view>
+				</view>
+
+				<view style="flex-direction: row;justify-content: space-between;padding: 4rpx 4rpx;">
+					<view
+						style="border: 2rpx solid #b4b4b4; border-radius: 16rpx;padding: 14rpx 0;width: 326rpx;flex-direction: row;justify-content: center;"
+						@click="editProfile">
+						<text style="font-size: 26rpx;font-weight: bold;">编辑主页</text>
+					</view>
+					<view
+						style="border: 2rpx solid #b4b4b4; border-radius: 16rpx;padding: 14rpx 0;width: 326rpx;flex-direction: row;justify-content: center;"
+						@click="shareProfile">
+						<text style="font-size: 26rpx;font-weight: bold;">分享主页</text>
+					</view>
+				</view>
+			</view>
+
+			<scroll-view class="nav-scroll" direction="horizontal" :show-scrollbar="false" :scroll-left="navScrollLeft">
+				<view class="nav-list">
+					<text v-for="(item, index) in navList" :key="index" class="nav-item"
+						:class="{ active: currentNav === index }" @tap="switchNav(index)">
+						{{ item }}
+					</text>
+				</view>
+			</scroll-view>
+
+			<view v-if="currentNav === 0">
+				<view v-if="posts.length > 0" class="posts-list">
+					<view v-for="post in posts" :key="post.id"
+						style="border-bottom: 0.5rpx solid #D8D8D8;box-sizing: border-box;" @click="goToDetail(post)">
+						<view style="flex-direction: row; align-items: flex-start; padding: 30rpx 24rpx 0;">
+							<image src="/static/1.jpeg"
+								style="width: 70rpx;height: 70rpx;border-radius: 70rpx; flex-shrink: 0;"></image>
+							<view style="flex: 1; margin-left: 22rpx;">
+								<view style="flex-direction: row; align-items: center;">
+									<text
+										style="font-size: 26rpx;font-weight: bold;">{{ post.author?.nickname || '用户' }}</text>
+									<text
+										style="font-size: 24rpx;font-family: PFTX;color: #838383; margin-left: 16rpx;">{{ formatTime(post.createdAt) }}</text>
+								</view>
+								<view style="margin-top: 8rpx;">
+									<text style="line-height: 1.59; font-size: 25rpx; color: #000;"
+										selectable>{{ post.content }}</text>
+								</view>
+							</view>
+						</view>
+						<scroll-view v-if="getMediaUrls(post).length > 0" class="image-scroll-view"
+							direction="horizontal" show-scrollbar="false">
+							<view class="image-scroll-inner">
+								<view v-for="(media, idx) in getMediaUrls(post)" :key="idx">
+									<video v-if="media.type === 'video'" :id="'my' + post.id + '-' + idx"
+										:src="media.url" muted :loop="true" :controls="false" :show-progress="false"
+										:show-fullscreen-btn="false" :show-play-btn="false"
+										:show-center-play-btn="false" :show-loading="false"
+										:enable-progress-gesture="false" object-fit="cover" class="post-video"
+										@click.stop />
+									<image v-else :src="media.url" mode="aspectFill" class="post-image"
+										@click.stop="previewImage(getImageUrls(post), getImageIndex(post, idx))" />
+								</view>
+							</view>
+						</scroll-view>
+						<view style="flex-direction: row; align-items: center; padding: 20rpx 0 24rpx 116rpx;">
+							<view style="flex-direction: row;align-items: center;">
+								<!-- <x-icon name="heart-3-line" font-size="21" color="#696969"></x-icon> -->
+								<text
+									style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ post.likesCount || 0 }}</text>
+							</view>
+							<view style="flex-direction: row;align-items: center;">
+								<!-- <x-icon name="chat-1-line" font-size="21" color="#696969"></x-icon> -->
+								<text
+									style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ post.commentsCount || 0 }}</text>
+							</view>
+							<view style="flex-direction: row;align-items: center;">
+								<!-- <x-icon name="creative-commons-sa-line" font-size="21" color="#696969"></x-icon> -->
+								<text style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;"></text>
+							</view>
+							<view style="flex-direction: row;align-items: center;">
+								<!-- <x-icon name="flight-takeoff-line" font-size="21" color="#696969"></x-icon> -->
+								<text
+									style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ post.sharesCount || 0 }}</text>
+							</view>
+						</view>
+					</view>
+				</view>
+				<view v-else style="flex-direction: row;justify-content: center; padding-top: 100rpx;">
+					<text style="font-size: 28rpx;color: #9B9B9B;">暂无发布内容</text>
+				</view>
+			</view>
+
+			<view v-if="currentNav === 1">
+				<view v-if="comments.length > 0" class="comments-list">
+					<view v-for="comment in comments" :key="comment.id"
+						style="border-bottom: 0.5rpx solid #D8D8D8;box-sizing: border-box;">
+						<view style="flex-direction: row; align-items: flex-start; padding: 30rpx 24rpx;">
+							<image src="/static/1.jpeg"
+								style="width: 70rpx;height: 70rpx;border-radius: 70rpx; flex-shrink: 0;"></image>
+							<view style="flex: 1; margin-left: 22rpx;">
+								<view style="flex-direction: row; align-items: center;">
+									<text
+										style="font-size: 26rpx;font-weight: bold;">{{ comment.author?.nickname || '用户' }}</text>
+									<text
+										style="font-size: 24rpx;font-family: PFTX;color: #838383; margin-left: 16rpx;">{{ formatTime(comment.createdAt) }}</text>
+								</view>
+								<view style="margin-top: 8rpx;">
+									<text style="line-height: 1.59; font-size: 25rpx; color: #000;"
+										selectable>{{ comment.content }}</text>
+								</view>
+								<view v-if="comment.post"
+									style="margin-top: 12rpx; padding: 12rpx 16rpx; background-color: #f5f5f5; border-radius: 8rpx;">
+									<text style="line-height: 1.5; font-size: 23rpx; color: #666;">回复了
+										{{ comment.post.author?.nickname || '用户' }}
+										的帖子：{{ comment.post.content }}</text>
+								</view>
+								<view style="flex-direction: row; align-items: center; margin-top: 16rpx;">
+									<view style="flex-direction: row;align-items: center;">
+										<!-- <x-icon name="heart-3-line" font-size="21" color="#696969"></x-icon> -->
+										<text
+											style="font-size: 20rpx;color: #696969;padding: 0 30rpx 0 8rpx;">{{ comment.likesCount }}</text>
+									</view>
+								</view>
+							</view>
+						</view>
+					</view>
+				</view>
+				<view v-else style="flex-direction: row;justify-content: center; padding-top: 100rpx;">
+					<text style="font-size: 28rpx;color: #9B9B9B;">暂无回复</text>
+				</view>
+			</view>
+
+			<view v-if="currentNav > 1" style="flex-direction: row;justify-content: center; padding-top: 100rpx;">
+				<text style="font-size: 28rpx;color: #9B9B9B;">暂无内容</text>
+			</view>
+		</scroll-view>
+	</view>
+
+</template>
+
+<script setup lang="uts">
+	import { ref, reactive, onMounted, defineEmits } from 'vue'
+	import { postApi, type Post, type Comment } from '@/api/post.uts'
+
+	const emit = defineEmits(['openHalfScreen'])
+
+	type UserInfo = {
+		avatar : string
+		username : string
+		userId : string
+		location : string
+		bio : string
+		nickname : string
+		followersCount : number
+		followingCount : number
+		postsCount : number
+	}
+
+	const posts = ref<Post[]>([])
+	const comments = ref<Comment[]>([])
+	const statusBarHeight = ref(0)
+	const navList = ref(['串文', '回复', '影音内容', '转发', '动态'] as string[])
+	const currentNav = ref(0)
+	const navScrollLeft = ref(0)
+
+
+	let nowPlay = -1
+	let timer : number | null = null
+
+	const userInfo = reactive<UserInfo>({
+		avatar: 'https://neeko-copilot.bytedance.net/api/text2image?prompt=avatar%20portrait%20user%20profile%20picture&image_size=square',
+		username: '用户名',
+		userId: '123456789',
+		location: 'IP属地未知',
+		bio: '',
+		nickname: '',
+		followersCount: 0,
+		followingCount: 0,
+		postsCount: 0
+	})
+
+	const loadUserInfo = () => {
+		try {
+			const userInfoStr = uni.getStorageSync('userInfo')
+			if (userInfoStr) {
+				const userData = JSON.parse(userInfoStr)
+				userInfo.username = userData.username || userData.nickname || '用户名'
+				userInfo.nickname = userData.nickname || userData.username || ''
+				userInfo.userId = userData.userId || userData.id || '123456789'
+				userInfo.followersCount = userData.followersCount || 0
+				userInfo.followingCount = userData.followingCount || 0
+				userInfo.postsCount = userData.postsCount || 0
+			}
+
+			const token = uni.getStorageSync('token')
+			if (!token) {
+				console.log('用户未登录')
+			}
+		} catch (e) {
+			console.error('加载用户信息失败:', e)
+		}
+	}
+
+	const toLogin = () => {
+		uni.navigateTo({
+			url: '/pages/login/login'
+		})
+	}
+
+	const switchNav = (_index : number) => {
+		if (currentNav.value === _index) return
+		currentNav.value = _index
+		if (currentNav.value === 0) {
+			loadMyPosts()
+		} else if (currentNav.value === 1) {
+			loadMyComments()
+		}
+	}
+
+	const loadMyPosts = async () => {
+		try {
+			const result = await postApi.getMyPosts(0, 10)
+			if (result.data && Array.isArray(result.data)) {
+				posts.value = result.data
+				console.warn('加载我的帖子', result)
+			}
+		} catch (error) {
+			console.error('加载我的帖子失败:', error)
+		}
+	}
+
+	const loadMyComments = async () => {
+		try {
+			const result = await postApi.getMyComments(0, 20)
+			if (result.data && Array.isArray(result.data)) {
+				comments.value = result.data
+				console.warn('加载我的回复:', result)
+			}
+		} catch (error) {
+			console.error('加载我的回复失败:', error)
+		}
+	}
+
+	const getImageUrls = (post : Post) : string[] => {
+		let urls : string[] = []
+		if (post.imageUrls && Array.isArray(post.imageUrls)) {
+			urls = post.imageUrls
+		} else if (post.imageUrls && typeof post.imageUrls === 'string') {
+			urls = [post.imageUrls]
+		}
+		return urls.map(url => url.trim().replace(/`/g, ''))
+	}
+
+	type MediaItem = {
+		type : 'video' | 'image'
+		url : string
+	}
+
+	const getMediaUrls = (post : Post) : MediaItem[] => {
+		const media : MediaItem[] = []
+		if (post.videoUrl && post.videoUrl.length > 0) {
+			media.push({ type: 'video', url: post.videoUrl })
+		}
+		const images = getImageUrls(post)
+		images.forEach(imgUrl => {
+			media.push({ type: 'image', url: imgUrl })
+		})
+		return media
+	}
+
+	const getImageIndex = (post : Post, mediaIndex : number) : number => {
+		let imageIndex = 0
+		for (let i = 0; i < mediaIndex; i++) {
+			if (getMediaUrls(post)[i]?.type === 'image') {
+				imageIndex++
+			}
+		}
+		return imageIndex
+	}
+
+	const formatTime = (dateStr : string) : string => {
+		if (!dateStr) return '刚刚'
+		const date = new Date(dateStr)
+		const now = new Date()
+		const diff = now.getTime() - date.getTime()
+		const minutes = Math.floor(diff / 60000)
+		const hours = Math.floor(diff / 3600000)
+		const days = Math.floor(diff / 86400000)
+
+		if (minutes < 1) return '刚刚'
+		if (minutes < 60) return `${minutes}分钟前`
+		if (hours < 24) return `${hours}小时前`
+		if (days < 30) return `${days}天前`
+		return `${date.getMonth() + 1}月${date.getDate()}日`
+	}
+
+	const previewImage = (urls : string[], currentIndex : number) => {
+		uni.previewImage({
+			urls: urls,
+			current: urls[currentIndex]
+		})
+	}
+
+	const goToDetail = (item : any) => {
+		try {
+			uni.setStorageSync('tempPostData', JSON.stringify(item))
+		} catch (e) {
+			console.log('store post data failed')
+		}
+		uni.navigateTo({
+			url: `/pages/postDetails/postDetails?id=${item.id}`
+		})
+	}
+
+	const goToSettings = () => {
+		uni.navigateTo({
+			url: '/pages/settings/settings'
+		})
+	}
+
+	const editProfile = () => {
+		uni.navigateTo({
+			url: '/pages/editProfile/editProfile'
+		})
+	}
+
+	const shareProfile = () => {
+		uni.showActionSheet({
+			itemList: ['分享到微信好友', '分享到微信朋友圈', '分享链接', '复制链接'],
+			success: (res) => {
+				switch (res.tapIndex) {
+					case 0:
+						uni.share({
+							provider: 'weixin',
+							scene: 'WXSceneSession',
+							type: 5,
+							title: `${userInfo.nickname || userInfo.username} 的主页`,
+							success: () => {
+								uni.showToast({
+									title: '分享成功',
+									icon: 'success'
+								})
+							},
+							fail: () => {
+								uni.showToast({
+									title: '分享失败',
+									icon: 'none'
+								})
+							}
+						})
+						break
+					case 1:
+						uni.share({
+							provider: 'weixin',
+							scene: 'WXSenceTimeline',
+							type: 5,
+							title: `${userInfo.nickname || userInfo.username} 的主页`,
+							success: () => {
+								uni.showToast({
+									title: '分享成功',
+									icon: 'success'
+								})
+							},
+							fail: () => {
+								uni.showToast({
+									title: '分享失败',
+									icon: 'none'
+								})
+							}
+						})
+						break
+					case 2:
+						uni.setClipboardData({
+							data: `https://threads.example.com/user/${userInfo.userId}`,
+							success: () => {
+								uni.showToast({
+									title: '链接已复制',
+									icon: 'success'
+								})
+							}
+						})
+						break
+					case 3:
+						uni.setClipboardData({
+							data: `https://threads.example.com/user/${userInfo.userId}`,
+							success: () => {
+								uni.showToast({
+									title: '链接已复制',
+									icon: 'success'
+								})
+							}
+						})
+						break
+				}
+			}
+		})
+	}
+
+	const getVideoIds = () : string[] => {
+		const ids : string[] = []
+		posts.value.forEach(post => {
+			const media = getMediaUrls(post)
+			media.forEach((m, idx) => {
+				if (m.type === 'video') {
+					ids.push('my' + post.id + '-' + idx)
+				}
+			})
+		})
+		return ids
+	}
+
+	const scrollFn = () => {
+		if (timer) clearTimeout(timer)
+		timer = setTimeout(() => {
+			checkPlay()
+		}, 150)
+	}
+
+	const checkPlay = () => {
+		const videoIds = getVideoIds()
+		videoIds.forEach((vid, i) => {
+			uni.createSelectorQuery().select('#' + vid).boundingClientRect((res : any) => {
+				if (!res) return
+
+				if (res.top < 300 && res.bottom > 200) {
+					if (nowPlay !== i) {
+						videoIds.forEach((id, j) => {
+							uni.createVideoContext(id).pause()
+						})
+						uni.createVideoContext(vid).play()
+						nowPlay = i
+						console.log('播放视频', i)
+					}
+				}
+			}).exec()
+		})
+	}
+
+
+
+
+	onMounted(() => {
+		const systemInfo = uni.getWindowInfo()
+		statusBarHeight.value = systemInfo.statusBarHeight
+		loadUserInfo()
+		loadMyPosts()
+	})
+</script>
+
+<style>
+	.main-content {
+		position: relative;
+		width: 750rpx;
+		flex: 1;
+	}
+
+	.header {
+		width: 750rpx;
+		z-index: 100;
+		background-color: #fff;
+	}
+
+	.scroll-view {
+		flex: 1;
+		background-color: #fff;
+	}
+
+	.title-bar {
+		height: 55px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0 12rpx;
+	}
+
+	.logo-wrapper {
+		width: 150rpx;
+		height: 70rpx;
+		border-radius: 999rpx;
+	}
+
+	.header-right {
+		flex-direction: row;
+		align-items: center;
+		width: 120rpx;
+		justify-content: space-between;
+	}
+
+	.nav-scroll {
+		position: relative;
+		height: 44px;
+		width: 750rpx;
+		background-color: #fff;
+		z-index: 2;
+	}
+
+	.nav-list {
+		flex-direction: row;
+		height: 44px;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.nav-item {
+		height: 44px;
+		line-height: 44px;
+		margin: 0 40rpx;
+		font-size: 26rpx;
+		color: #999;
+	}
+
+	.nav-item.active {
+		color: #333;
+		font-weight: bold;
+	}
+
+	.image-scroll-view {
+		width: 100%;
+		display: flex;
+		flex-direction: row;
+		padding: 18rpx 0 0 116rpx;
+	}
+
+	.image-scroll-inner {
+		display: flex;
+		flex-direction: row;
+		padding-right: 25rpx;
+	}
+
+	.post-image {
+		width: 330rpx;
+		height: 470rpx;
+		border-radius: 36rpx;
+		flex-shrink: 0;
+		margin-right: 10rpx;
+	}
+
+	.post-video {
+		width: 330rpx;
+		height: 470rpx;
+		border-radius: 36rpx;
+		flex-shrink: 0;
+		margin-right: 10rpx;
+	}
+
+	.my-profile {
+		padding: 30rpx 24rpx 10rpx;
+	}
+
+	.my-info {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.my-avatar {
+		width: 130rpx;
+		height: 130rpx;
+		border-radius: 100rpx;
+		margin-right: 30rpx;
+	}
+
+	.my-detail {
+		flex: 1;
+	}
+
+	.my-nickname {
+		font-size: 34rpx;
+		font-weight: bold;
+		color: #333;
+		margin-bottom: 6rpx;
+	}
+
+	.my-userid,
+	.my-location {
+		font-size: 20rpx;
+		color: #999;
+		line-height: 1.6;
+	}
+
+	.my-stats {
+		flex-direction: row;
+		justify-content: flex-start;
+	}
+
+	.my-stat-item {
+		margin-right: 60rpx;
+		align-items: center;
+	}
+
+	.my-stat-num {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #4b4b4b;
+		margin-bottom: 6rpx;
+	}
+
+	.my-stat-label {
+		font-size: 22rpx;
+		color: #999;
+	}
+</style>

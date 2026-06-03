@@ -1,0 +1,87 @@
+import { http, type ResponseData } from './index.uts'
+
+interface Author {
+  userId: string
+  username: string
+  nickname: string
+  role: string
+  isVerified: boolean
+  followersCount: number
+  followingCount: number
+  postsCount: number
+}
+
+interface Comment {
+  id: number
+  content: string
+  createdAt: string
+  updatedAt: string
+  author: Author
+  likesCount: number
+  postId: number
+  parentId: number | null
+  replies?: Comment[] | null
+}
+
+interface Post {
+  id: number
+  content: string
+  createdAt: string
+  updatedAt: string
+  likesCount: number
+  commentsCount: number
+  sharesCount: number
+  author: Author
+  comments?: Comment[]
+  imageUrls?: string[] | string
+}
+
+interface CreatePostParams {
+  content: string
+}
+
+interface CreateCommentParams {
+  postId: number
+  content: string
+  parentId?: number | null
+}
+
+export const postApi = {
+  createPost(params: CreatePostParams): Promise<ResponseData<Post>> {
+    return http.post('/posts', params, { showToast: true })
+  },
+
+  getPosts(page: number = 1, size: number = 10): Promise<ResponseData<Post[]>> {
+    return http.get('/posts', { page, size }, { showToast: false })
+  },
+
+  getPostById(id: string): Promise<ResponseData<Post>> {
+    return http.get(`/posts/${id}`, {}, { showToast: false })
+  },
+
+  deletePost(id: string): Promise<ResponseData<void>> {
+    return http.delete(`/posts/${id}`, {}, { showToast: true }) 
+  },
+
+  likePost(id: string): Promise<ResponseData<{ likesCount: number }>> {
+    return http.post(`/posts/${id}/like`, {}, { showToast: false })
+  },
+
+  getPostComments(postId: string, page: number = 0, size: number = 20): Promise<ResponseData<Comment[]>> {
+    return http.get(`/comments/post/${postId}`, { page, size }, { showToast: false })
+  },
+
+  createComment(params: CreateCommentParams): Promise<ResponseData<Comment>> {
+    return http.post('/comments', params, { showToast: true })
+  },
+
+  getMyPosts(page: number = 0, size: number = 10): Promise<ResponseData<Post[]>> {
+    return http.get('/posts/my', { page, size }, { showToast: false })
+  },
+
+  getMyComments(page: number = 0, size: number = 20): Promise<ResponseData<Comment[]>> {
+    return http.get('/comments/my', { page, size }, { showToast: false })
+  }
+}
+
+export type { Post, Comment, CreatePostParams }

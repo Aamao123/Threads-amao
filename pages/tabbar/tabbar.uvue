@@ -1,0 +1,682 @@
+<template>
+	<view class="tabs">
+		<view ref="tabview" class="tab-view">
+			<home class="tab-page" v-if="tabList[0].init" v-show="selectedIndex==0"></home>
+			<search class="tab-page" v-if="tabList[1].init" v-show="selectedIndex==1"></search>
+			<message class="tab-page" v-if="tabList[3].init" v-show="selectedIndex==3"></message>
+			<my class="tab-page" v-if="tabList[4].init" v-show="selectedIndex==4" @openHalfScreen="openHalfScreen"></my>
+		</view>
+		<view class="tab-bar">
+			<view class="tab-item" @click="onTabClick(0)">
+				<view class="tab-item-content">
+					<text class="tab-item-text" :class="selectedIndex==0 ? 'tab-item-text-active' : ''">
+						首页
+					</text>
+				</view>
+			</view>
+			<view class="tab-item" @click="onTabClick(1)">
+				<view class="tab-item-content">
+					<text class="tab-item-text" :class="selectedIndex==1 ? 'tab-item-text-active' : ''">
+						搜索
+					</text>
+				</view>
+			</view>
+			<view class="tab-item" @click="onTabClick(2)">
+				<view style="width: 100%;height: 100%;flex-direction: row;justify-content: center;align-items: center;">
+					<view
+						style="width: 100rpx;height: 70rpx;background-color: #F5F5F5;flex-direction: row;justify-content: center;align-items: center;border-radius: 10rpx;">
+						<!-- <x-icon name="add-line" font-size="20" color="#A1A1A1"></x-icon> -->
+						<text>+</text>
+					</view>
+				</view>
+			</view>
+			<view class="tab-item" @click="onTabClick(3)">
+				<view class="tab-item-content">
+					<text class="tab-item-text" :class="selectedIndex==3 ? 'tab-item-text-active' : ''">
+						消息
+					</text>
+				</view>
+			</view>
+			<view class="tab-item" @click="onTabClick(4)">
+				<view class="tab-item-content">
+					<text class="tab-item-text" :class="selectedIndex==4 ? 'tab-item-text-active' : ''">
+						我的
+					</text>
+				</view>
+			</view>
+		</view>
+		<view style="width: 750rpx;" :style="[{height: safeAreaInsetsbottom+'px'}]">
+		</view>
+		<view class="publish-modal" v-if="showPublish">
+			<view class="modal-content" :style="modalStyle">
+				<view class="content-wrapper" style="justify-content: space-between;align-items: center;">
+					<text class="modal-title">YKI，让社区以全新的方式嗨起来!</text>
+					<view class="publish-options">
+						<view class="option-item" @click="navTo('/pages/post/create?type=image')">
+							<view class="option-icon">📷</view>
+							<text class="option-text">图文</text>
+						</view>
+						<view class="option-item" @click="navTo('/pages/publish/publish?type=video')">
+							<view class="option-icon">🎬</view>
+							<text class="option-text">视频</text>
+						</view>
+						<view class="option-item" @click="navTo('/pages/publish/publish?type=audio')">
+							<view class="option-icon">🎤</view>
+							<text class="option-text">音文</text>
+						</view>
+					</view>
+				</view>
+				<view class="close-btn" @click="closePublish">
+					<text class="close-icon">×</text>
+				</view>
+			</view>
+		</view>
+		<view v-if="showHalfScreenMask" class="half-screen-mask" @click="closeHalfScreen"></view>
+		<view ref="halfScreenRef" class="halfScreen" @touchstart="onHalfTouchStart" @touchmove="onHalfTouchMove"
+			@touchend="onHalfTouchEnd">
+			<view style="flex-direction: row;justify-content: center;padding: 14rpx 0;">
+				<view style="width: 80rpx;height: 10rpx;border-radius: 10rpx;background-color: #C4C4C7;">
+				</view>
+			</view>
+			<view class="halfTitle">
+				<view class="half-title-tab" @click="switchHalfScreenType('followers')">
+					<text class="tab-label" :class="{ active: halfScreenType === 'followers' }">粉丝</text>
+					<text class="tab-count"
+						:class="{ active: halfScreenType === 'followers' }">{{ followersCount }}</text>
+				</view>
+				<view class="half-title-tab" @click="switchHalfScreenType('following')">
+					<text class="tab-label" :class="{ active: halfScreenType === 'following' }">已关注</text>
+					<text class="tab-count"
+						:class="{ active: halfScreenType === 'following' }">{{ followingCount }}</text>
+				</view>
+			</view>
+
+			<scroll-view ref="halfScrollRef" class="halfScroll" bounces="true" :direction="scrollDirection">
+				<view v-for="(item,index) in halfScreenList" :key="item.userId || index" class="half-screen-user-item">
+					<image v-if="item.avatar" class="user-avatar" :src="item.avatar" mode="aspectFill" />
+					<view v-else class="user-avatar-placeholder">
+						<text class="avatar-text">{{ item.nickname?.charAt(0) || '?' }}</text>
+					</view>
+					<view class="user-info">
+						<text class="user-nickname">{{ item.nickname }}</text>
+						<text class="user-username">{{ item.username }}</text>
+					</view>
+					<view class="user-action">
+						<text class="follow-btn">关注</text>
+					</view>
+				</view>
+				<view v-if="halfScreenList.length === 0" class="empty-state">
+					<text>暂无{{ halfScreenType === 'following' ? '关注' : '粉丝' }}</text>
+				</view>
+			</scroll-view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { ref, reactive, defineExpose, onMounted, onReady, onResize } from 'vue'
+	import home from './home.uvue'
+	import search from './search.uvue'
+	import message from './message.uvue'
+	import my from './my.uvue'
+	import { tabController } from '@/utils/tabController.ts'
+	import { userApi, type UserInfo } from '@/api/user.uts'
+
+	type TabItem = {
+		init : boolean
+		preload : boolean
+	}
+
+	const tabList = ref<TabItem[]>([
+		{ init: true, preload: false },
+		{ init: false, preload: false },
+		{ init: false, preload: false },
+		{ init: false, preload: false },
+		{ init: false, preload: false }
+	])
+
+	const selectedIndex = ref(0)
+	const safeAreaInsetsbottom = uni.getWindowInfo().safeAreaInsets.bottom as number
+	const showPublish = ref(false)
+	const modalStyle = reactive({
+		opacity: 0,
+		transform: 'scale(1.1)'
+	})
+
+	// 半屏弹窗相关
+	const halfScreenList = ref<UserInfo[]>([])
+	const halfScreenType = ref<'followers' | 'following'>('following')
+	const followersCount = ref(0)
+	const followingCount = ref(0)
+	let totalHeight = 0		//总高度
+	let halfMove = false	//是否Move，响应TouchMove
+	let halfScreenY = 0		//响应TouchMove的起始点Y坐标
+	let halfOffset = 0		//偏移的位置，translateY
+	let halfHeight = 0		//高度
+	let lastY = 0			//上次
+	let lastY2 = 0			//
+	let bAnimation = false	//是否动画
+	const halfScreenRef = ref<UniElement | null>(null)
+	const halfScrollRef = ref<UniScrollViewElement | null>(null)
+	const scrollDirection = ref('vertical')
+	const showHalfScreenMask = ref(false)
+
+	const onTabClick = (index : number) => {
+		if (index == 2) {
+			openPublish()
+			return
+		}
+		setSelectedIndex(index)
+	}
+
+	const setSelectedIndex = (index : number) => {
+		if (selectedIndex.value === index) {
+			return
+		}
+		if (!tabList.value[index].init) {
+			tabList.value[index].init = true
+		}
+		selectedIndex.value = index
+	}
+
+	const openPublish = () => {
+		modalStyle.opacity = 0
+		modalStyle.transform = 'scale(1.1)'
+		delete modalStyle.transition
+
+		showPublish.value = true
+
+		setTimeout(() => {
+			modalStyle.opacity = 1
+			modalStyle.transform = 'scale(1)'
+			modalStyle.transition = 'all 0.3s ease-out'
+		}, 50)
+	}
+
+	const closePublish = () => {
+		modalStyle.opacity = 0
+		modalStyle.transform = 'scale(1.1)'
+		modalStyle.transition = 'all 0.3s ease-out'
+
+		setTimeout(() => {
+			showPublish.value = false
+			modalStyle.opacity = 0
+			modalStyle.transform = 'scale(1.1)'
+			delete modalStyle.transition
+		}, 300)
+	}
+
+	const navTo = (url : string) => {
+		modalStyle.opacity = 0
+		modalStyle.transform = 'scale(1.1)'
+		delete modalStyle.transition
+		showPublish.value = false
+		uni.navigateTo({ url })
+	}
+
+	// 半屏弹窗方法
+	const openHalfScreen = (type : 'followers' | 'following' = 'following') => {
+		halfScreenType.value = type
+		if (type === 'followers') {
+			loadFollowers()
+		} else {
+			loadFollowing()
+		}
+		switchHalfScreen(true)
+	}
+
+	const closeHalfScreen = () => {
+		switchHalfScreen(false)
+	}
+
+	const loadFollowers = async () => {
+		try {
+			const result = await userApi.getFollowers(0, 20)
+			if (result.data && Array.isArray(result.data)) {
+				halfScreenList.value = result.data
+				followersCount.value = result.data.length
+				console.log('加载粉丝列表:', result.data)
+			}
+		} catch (error) {
+			console.error('加载粉丝列表失败:', error)
+		}
+	}
+
+	const loadFollowing = async () => {
+		try {
+			const result = await userApi.getFollowing(0, 20)
+			if (result.data && Array.isArray(result.data)) {
+				halfScreenList.value = result.data
+				followingCount.value = result.data.length
+				console.log('加载关注列表:', result.data)
+			}
+		} catch (error) {
+			console.error('加载关注列表失败:', error)
+		}
+	}
+
+	const switchHalfScreenType = (type : 'followers' | 'following') => {
+		if (halfScreenType.value === type) return
+		halfScreenType.value = type
+		if (type === 'followers') {
+			loadFollowers()
+		} else {
+			loadFollowing()
+		}
+	}
+
+	function onHalfTouchStart(event : TouchEvent) {
+		halfScreenRef.value?.style?.setProperty('transition-duration', '0ms')
+	}
+
+	function onHalfTouchMove(e : TouchEvent) {
+		if (bAnimation) {
+			return
+		}
+		let top : number = halfScrollRef.value?.scrollTop ?? 0
+		let p = e.touches[0]
+		lastY2 = lastY
+		lastY = p.screenY
+		if (top <= 0.01 || halfMove) {
+			if (halfScreenY == 0) {
+				halfScreenY = p.screenY
+			}
+			let offset = p.screenY - halfScreenY
+			if (offset > 0) {
+				halfMove = true
+				scrollDirection.value = 'none'
+				halfScreenRef.value?.style?.setProperty('transform', 'translateY(' + offset.toFixed(2) + 'px)')
+				halfOffset = offset
+			} else if (halfOffset > 0) {
+				offset = halfScreenY - p.screenY
+				if (offset > halfOffset) {
+					offset = 0
+					halfMove = false
+				}
+				scrollDirection.value = 'vertical'
+				halfScreenRef.value?.style?.setProperty('transform', 'translateY(' + offset.toFixed(2) + 'px)')
+				halfOffset = offset
+			}
+		}
+	}
+
+	function switchHalfScreen(show : boolean) {
+		if (show && ('visible' == halfScreenRef.value?.style?.getPropertyValue('visibility'))) {
+			console.log('quick click button!!!')
+			return
+		}
+		halfMove = false
+		scrollDirection.value = 'vertical'
+		halfScreenY = 0
+		halfOffset = 0
+		let top = totalHeight
+		let time = 300
+		if (show) {
+			top = totalHeight * 30 / 100
+			showHalfScreenMask.value = true
+			halfScreenRef.value?.style?.setProperty('visibility', 'visible')
+			halfScreenRef.value?.style?.setProperty('transition-timing-function', 'ease-in-out')
+		} else {
+			halfScreenRef.value?.style?.setProperty('transition-timing-function', 'linear')
+			time *= (halfHeight / totalHeight)
+		}
+		halfScreenRef.value?.style?.setProperty('transition-duration', time.toFixed(0) + 'ms')
+		halfScreenRef.value?.style?.setProperty('transition-property', 'top')
+		halfScreenRef.value?.style?.setProperty('top', top.toFixed(2) + 'px')
+		setTimeout(() => {
+			if (!show) {
+				showHalfScreenMask.value = false
+				halfScreenRef.value?.style?.setProperty('visibility', 'hidden')
+				halfScreenRef.value?.style?.setProperty('transition-duration', '0ms')
+				halfScreenRef.value?.style?.setProperty('transform', '')
+			}
+			halfScreenRef.value?.style?.setProperty('transition-property', 'none')
+			bAnimation = false
+		}, time)
+		bAnimation = true
+	}
+
+	function resumeHalfScreen() {
+		let time = 300
+		halfScreenRef.value?.style?.setProperty('transition-duration', time.toFixed(0) + 'ms')
+		halfScreenRef.value?.style?.setProperty('transition-timing-function', 'ease-in-out')
+		halfScreenRef.value?.style?.setProperty('transition-property', 'transform')
+		halfScreenRef.value?.style?.setProperty('transform', 'translateY(0px)')
+		halfMove = false
+		scrollDirection.value = 'vertical'
+		halfScreenY = 0
+		halfOffset = 0
+		setTimeout(() => {
+			bAnimation = false
+			halfScreenRef.value?.style?.setProperty('transition-property', 'none')
+		}, time)
+		bAnimation = true
+	}
+
+	function onHalfTouchEnd(event : TouchEvent) {
+		halfScreenY = 0
+		if (bAnimation) {
+			return
+		}
+		let top : number = halfScrollRef.value?.scrollTop ?? 0
+		let bHide = false
+
+		if (halfOffset > 10) {
+			bHide = (halfHeight - halfOffset) < halfHeight / 4
+			if (bHide) {
+				bHide = lastY2 > 0 && lastY2 <= lastY
+			} else if (top <= 0.01) {
+				bHide = (lastY - lastY2) > 10
+			}
+		}
+
+		if (bHide) {
+			switchHalfScreen(false)
+		} else if (halfOffset > 0) {
+			resumeHalfScreen()
+		}
+	}
+
+	onReady(() => {
+		halfScreenRef.value?.getBoundingClientRectAsync()!.then((rect : DOMRect) => {
+			halfHeight = rect.height
+		})
+		totalHeight = uni.getWindowInfo().windowHeight
+		halfScreenRef.value?.style?.setProperty('top', totalHeight.toFixed(2) + 'px')
+	})
+
+	onResize(() => {
+		halfScreenRef.value?.getBoundingClientRectAsync()!.then((rect : DOMRect) => {
+			halfHeight = rect.height
+		})
+		totalHeight = uni.getWindowInfo().windowHeight
+		halfScreenRef.value?.style?.setProperty('top', totalHeight.toFixed(2) + 'px')
+		halfScreenRef.value?.style?.setProperty('visibility', 'hidden')
+	})
+
+	onMounted(() => {
+		tabController.setTabbarRef({ setSelectedIndex })
+	})
+
+	defineExpose({
+		setSelectedIndex
+	})
+</script>
+
+<style>
+	.tabs {
+		flex: 1;
+		background-color: #fff;
+		overflow: visible;
+	}
+
+	.tab-view {
+		flex: 1;
+	}
+
+	.tab-bar {
+		flex-direction: row;
+		height: 88rpx;
+		overflow: visible;
+		/* #ifdef APP-ANDROID */
+		height: 120rpx;
+		padding-bottom: 10rpx;
+		/* #endif */
+	}
+
+	.tab-item {
+		flex: 1;
+		position: relative;
+		background-color: rgba(255, 255, 255, 0.1);
+		overflow: visible;
+	}
+
+	.tab-item-content {
+		margin: auto;
+		transition: transform 0.3s;
+	}
+
+	.tab-item-text {
+		color: #8C8C8C;
+		font-size: 32rpx;
+		text-align: center;
+		transition: transform 200ms;
+		font-weight: bold;
+	}
+
+	.tab-item-text-active {
+		color: #343434;
+		transform: scale(1.03);
+	}
+
+	.publish-modal {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 999;
+	}
+
+	.modal-content {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		background-color: #252525;
+	}
+
+	.modal-title {
+		font-size: 28rpx;
+		color: #e1e1e1;
+		margin-bottom: 600rpx;
+		z-index: 2;
+	}
+
+	.publish-options {
+		width: 100%;
+		padding: 0 60rpx;
+		z-index: 2;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.option-item {
+		flex-direction: row;
+		align-items: center;
+		padding: 30rpx;
+	}
+
+	.option-icon {
+		font-size: 80rpx;
+		margin-right: 20rpx;
+	}
+
+	.option-text {
+		font-size: 28rpx;
+		color: #fff;
+	}
+
+	.close-btn {
+		position: absolute;
+		bottom: 100rpx;
+		left: 50%;
+		transform: translateX(-50%);
+		width: 80rpx;
+		height: 80rpx;
+		background-color: #fff;
+		border-radius: 40rpx;
+		align-items: center;
+		justify-content: center;
+		z-index: 2;
+	}
+
+	.close-icon {
+		font-size: 48rpx;
+		color: #333;
+	}
+
+	.half-screen-mask {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: rgba(0, 0, 0, 0.5);
+		z-index: 1000;
+	}
+
+	.halfScreen {
+		position: fixed;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		background-color: #fff;
+		border-radius: 30rpx 30rpx 0 0;
+		transition-timing-function: ease-in-out;
+		transition-property: top;
+		transition-duration: 0ms;
+		visibility: hidden;
+		z-index: 1001;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.halfTitle {
+		align-items: center;
+		justify-content: space-around;
+		flex-direction: row;
+		height: 100rpx;
+		background-color: #fff;
+		border-radius: 20rpx 20rpx 0 0;
+	}
+
+	.half-title-tab {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		height: 100%;
+		position: relative;
+	}
+
+	.tab-label {
+		font-size: 28rpx;
+		color: #999;
+		transition: all 0.3s;
+	}
+
+	.tab-count {
+		font-size: 22rpx;
+		color: #999;
+		margin-top: 4rpx;
+		transition: all 0.3s;
+	}
+
+	.half-title-tab.active .tab-label {
+		color: #000;
+		font-weight: bold;
+	}
+
+	.half-title-tab.active .tab-count {
+		color: #000;
+	}
+
+	.half-title-tab.active::after {
+		content: '';
+		position: absolute;
+		bottom: 0;
+		left: 50%;
+		transform: translateX(-50%);
+		width: 60rpx;
+		height: 6rpx;
+		background-color: #000;
+		border-radius: 3rpx;
+	}
+
+
+	.halfScroll {
+		flex: 1;
+		background-color: #fff;
+	}
+
+	.half-screen-user-item {
+		flex-direction: row;
+		align-items: center;
+		padding: 24rpx;
+		border-bottom: 1rpx solid #f5f5f5;
+	}
+
+	.user-avatar {
+		width: 96rpx;
+		height: 96rpx;
+		border-radius: 48rpx;
+		margin-right: 24rpx;
+	}
+
+	.user-avatar-placeholder {
+		width: 96rpx;
+		height: 96rpx;
+		border-radius: 48rpx;
+		background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		margin-right: 24rpx;
+	}
+
+	.avatar-text {
+		color: #fff;
+		font-size: 32rpx;
+		font-weight: bold;
+	}
+
+	.user-info {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.user-nickname {
+		font-size: 30rpx;
+		font-weight: bold;
+		color: #333;
+		margin-bottom: 8rpx;
+	}
+
+	.user-username {
+		font-size: 26rpx;
+		color: #999;
+	}
+
+	.user-action {
+		width: 140rpx;
+		height: 68rpx;
+		border-radius: 34rpx;
+		background-color: #000;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.follow-btn {
+		color: #fff;
+		font-size: 26rpx;
+		font-weight: bold;
+	}
+
+	.empty-state {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 100rpx 0;
+		color: #999;
+		font-size: 28rpx;
+	}
+</style>

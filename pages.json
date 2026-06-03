@@ -1,0 +1,71 @@
+{
+	"pages": [ //pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
+		{
+			"path": "pages/tabbar/tabbar"
+		},
+		{
+			"path": "pages/postDetails/postDetails",
+			"style": {
+				"navigationBarBackgroundColor": "#000000"
+			}
+		},
+		{
+			"path": "pages/login/login",
+			"style": {
+				"navigationBarTitleText": ""
+			}
+		},
+		{
+			"path": "pages/post/create",
+			"style": {
+				"navigationBarTitleText": "发布串文",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/interactions/likes",
+			"style": {
+				"navigationBarTitleText": "我的点赞",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/interactions/collections",
+			"style": {
+				"navigationBarTitleText": "我的收藏",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/follow/followers",
+			"style": {
+				"navigationBarTitleText": "我的粉丝",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/follow/following",
+			"style": {
+				"navigationBarTitleText": "我的关注",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/editProfile/editProfile",
+			"style": {
+				"navigationBarTitleText": "编辑主页",
+				"navigationStyle": "custom"
+			}
+		}
+
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "uni-app x",
+		"navigationBarBackgroundColor": "#fff",
+		"backgroundColor": "#fff",
+		"navigationStyle": "custom",
+		"hideBottomNavigationIndicator": true
+	},
+	"uniIdRouter": {}
+}

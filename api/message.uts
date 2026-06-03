@@ -1,0 +1,21 @@
+import { http, type ResponseData } from './index.uts'
+
+interface Message {
+  messageId: number
+  type: 'comment' | 'like' | 'follow'
+  content: string
+  fromUsername: string
+  fromNickname: string
+  fromUserId: number
+  createdAt: string
+  relatedId: number
+  isRead: boolean
+}
+
+export const messageApi = {
+  getMessages(page: number, size: number): Promise<ResponseData<Message[]>> {
+    return http.get('/messages', { page, size }, { showToast: false })
+  }
+}
+
+export type { Message }

@@ -1,0 +1,70 @@
+import { http, type ResponseData } from './index.uts'
+
+interface UserInfo {
+  role: string
+  userId: string
+  isVerified: boolean
+  nickname: string
+  username: string
+  followersCount: number
+  followingCount: number
+  postsCount: number
+}
+
+interface LoginParams {
+  username: string
+  password: string
+}
+
+interface LoginResponse {
+  token: string
+  data: UserInfo
+}
+
+export const userApi = {
+  login(params: LoginParams): Promise<ResponseData<LoginResponse>> {
+    return http.post('/login', params, { showToast: true })
+  },
+
+  getUserInfo(): Promise<ResponseData<UserInfo>> {
+    return http.get('/api/user/info', {}, { showToast: false })
+  },
+
+  updateUserInfo(data: Partial<UserInfo>): Promise<ResponseData<UserInfo>> {
+    return http.put('/api/user/info', data, { showToast: true })
+  },
+
+  logout(): Promise<ResponseData<void>> {
+    return http.post('/api/user/logout', {}, { showToast: true })
+  },
+
+  searchUsers(keyword: string): Promise<ResponseData<UserInfo[]>> {
+    return http.get('/users/search', { keyword }, { showToast: false })
+  },
+
+  getRecommendUsers(page: number, size: number): Promise<ResponseData<UserInfo[]>> {
+    return http.get('/users/recommend', { page, size }, { showToast: false })
+  },
+
+  follow(followingId: string): Promise<ResponseData<void>> {
+    return http.post(`/follow/${followingId}`, {}, { showToast: true })
+  },
+
+  unfollow(followingId: string): Promise<ResponseData<void>> {
+    return http.delete(`/follow/${followingId}`, {}, { showToast: true })
+  },
+
+  checkFollow(followingId: string): Promise<ResponseData<{ isFollowing: boolean }>> {
+    return http.get(`/follow/status/${followingId}`, {}, { showToast: false })
+  },
+
+  getFollowers(page: number, size: number): Promise<ResponseData<UserInfo[]>> {
+    return http.get('/follow/followers', { page, size }, { showToast: false })
+  },
+
+  getFollowing(page: number, size: number): Promise<ResponseData<UserInfo[]>> {
+    return http.get('/follow/following', { page, size }, { showToast: false })
+  }
+}
+
+export type { UserInfo, LoginParams, LoginResponse }

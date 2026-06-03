@@ -1,0 +1,130 @@
+type RequestMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
+
+interface RequestOptions {
+  url: string
+  method?: RequestMethod
+  data?: UTSJSONObject | string
+  header?: UTSJSONObject
+  timeout?: number
+  showLoading?: boolean
+  showToast?: boolean
+}
+
+interface ResponseData<T = any> {
+  code: number | string
+  message?: string
+  msg?: string
+  token?: string
+  data: T
+}
+ 
+let BASE_URL = 'http://192.168.1.35:8081'
+
+const defaultHeader: UTSJSONObject = {
+  'Content-Type': 'application/json'
+}
+
+async function request<T = any>(options: RequestOptions): Promise<ResponseData<T>> {
+  const {
+    url,
+    method = 'GET',
+    data = {},
+    header = {},
+    timeout = 10000,
+    showLoading = false,
+    showToast = false
+  } = options
+
+  if (showLoading) {
+    uni.showLoading({ title: '加载中...', mask: true })
+  }
+
+  const fullUrl = url.startsWith('http') ? url : `${BASE_URL}${url}`
+  
+  const requestHeader: UTSJSONObject = {}
+  for (const key in defaultHeader) {
+    requestHeader.set(key, defaultHeader.get(key))
+  }
+  for (const key in header) {
+    requestHeader.set(key, header.get(key))
+  }
+  
+  const token = uni.getStorageSync('token')
+  if (token) {
+    requestHeader.set('Authorization', `Bearer ${token}`)
+  }
+
+  return new Promise((resolve, reject) => {
+    uni.request({
+      url: fullUrl,
+      method: method,
+      data: data,
+      header: requestHeader,
+      timeout: timeout,
+      success: (res) => {
+        if (showLoading) {
+          uni.hideLoading()
+        }
+
+        const responseData = res.data as ResponseData<T>
+        const responseMsg = responseData.message || responseData.msg
+        if (responseData.code == 200 || responseData.code == '200') {
+          if (showToast && responseMsg) {
+            uni.showToast({ title: responseMsg, icon: 'success' })
+          }
+          resolve(responseData)
+        } else {
+          if (showToast && responseMsg) {
+            uni.showToast({ title: responseMsg, icon: 'error' })
+          }
+          reject(responseData)
+        }
+      },
+      fail: (err) => {
+        if (showLoading) {
+          uni.hideLoading()
+        }
+        
+        const errorMsg = err.errMsg || '请求失败'
+        if (showToast) {
+          uni.showToast({ title: errorMsg, icon: 'error' })
+        }
+        reject({ code: -1, msg: errorMsg, data: null } as ResponseData<T>)
+      }
+    })
+  })
+}
+
+export const http = {
+  get<T = any>(url: string, data?: UTSJSONObject, options: Omit<RequestOptions, 'url' | 'method'> = {}): Promise<ResponseData<T>> {
+    return request<T>({ url, method: 'GET', data, ...options })
+  },
+
+  post<T = any>(url: string, data?: UTSJSONObject, options: Omit<RequestOptions, 'url' | 'method'> = {}): Promise<ResponseData<T>> {
+    return request<T>({ url, method: 'POST', data, ...options })
+  },
+
+  put<T = any>(url: string, data?: UTSJSONObject, options: Omit<RequestOptions, 'url' | 'method'> = {}): Promise<ResponseData<T>> {
+    return request<T>({ url, method: 'PUT', data, ...options })
+  },
+
+  delete<T = any>(url: string, data?: UTSJSONObject, options: Omit<RequestOptions, 'url' | 'method'> = {}): Promise<ResponseData<T>> {
+    return request<T>({ url, method: 'DELETE', data, ...options })
+  },
+
+  patch<T = any>(url: string, data?: UTSJSONObject, options: Omit<RequestOptions, 'url' | 'method'> = {}): Promise<ResponseData<T>> {
+    return request<T>({ url, method: 'PATCH', data, ...options })
+  },
+
+  setBaseUrl(url: string) {
+    BASE_URL = url
+  },
+
+  setHeader(header: UTSJSONObject) {
+    for (const key in header) {
+      defaultHeader.set(key, header.get(key))
+    }
+  }
+}
+
+export type { ResponseData, RequestOptions }

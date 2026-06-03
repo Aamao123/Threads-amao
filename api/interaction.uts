@@ -1,0 +1,53 @@
+import { http, type ResponseData } from './index.uts'
+
+interface InteractionResponse {
+  success: boolean
+  isLiked?: boolean
+  isCollected?: boolean
+}
+
+interface PostSummary {
+  id: number
+  content: string
+  createdAt: string
+  likesCount: number
+  commentsCount: number
+  sharesCount: number
+  imageUrls?: string[] | string
+}
+
+export const interactionApi = {
+  like(postId: number): Promise<ResponseData<InteractionResponse>> {
+    return http.post(`/interactions/like/${postId}`, {}, { showToast: true })
+  },
+
+  unlike(postId: number): Promise<ResponseData<InteractionResponse>> {
+    return http.delete(`/interactions/like/${postId}`, {}, { showToast: true })
+  },
+
+  checkLike(postId: number): Promise<ResponseData<InteractionResponse>> {
+    return http.get(`/interactions/like/${postId}`, {}, { showToast: false })
+  },
+
+  collect(postId: number): Promise<ResponseData<InteractionResponse>> {
+    return http.post(`/interactions/collect/${postId}`, {}, { showToast: true })
+  },
+
+  uncollect(postId: number): Promise<ResponseData<InteractionResponse>> {
+    return http.delete(`/interactions/collect/${postId}`, {}, { showToast: true })
+  },
+
+  checkCollect(postId: number): Promise<ResponseData<InteractionResponse>> {
+    return http.get(`/interactions/collect/${postId}`, {}, { showToast: false })
+  },
+
+  getLikedPosts(page: number, size: number): Promise<ResponseData<PostSummary[]>> {
+    return http.get('/interactions/likes', { page, size }, { showToast: false })
+  },
+
+  getCollectedPosts(page: number, size: number): Promise<ResponseData<PostSummary[]>> {
+    return http.get('/interactions/collections', { page, size }, { showToast: false })
+  }
+}
+
+export type { InteractionResponse, PostSummary }
